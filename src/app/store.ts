@@ -46,7 +46,7 @@ export interface Reading {
 
 export interface Instruments {
   depth: Reading | null;
-  /** Speed through the water. */
+  /** Speed through the water, always positive. */
   waterSpeed: Reading | null;
   heel: Reading | null;
   waterTemp: Reading | null;
