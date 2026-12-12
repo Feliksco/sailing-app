@@ -1,8 +1,64 @@
 import { useState } from 'preact/hooks';
-import { resetPerformance, startDemo, stopDemo, updateSettings } from '../app/actions';
+import { forgetSensor, pairSensor, resetPerformance, startDemo, stopDemo, updateSettings } from '../app/actions';
 import { useStore, type BaseLayer } from '../app/store';
 import { isNative } from '../platform/native';
 import { Modal } from './Modal';
+
+const SENSOR_STATUS = {
+  off: 'Not connected.',
+  connecting: 'Connecting…',
+  connected: 'Connected.',
+  reconnecting: 'Out of reach. Still trying.',
+} as const;
+
+function SensorSettings() {
+  const sensor = useStore((s) => s.settings.sensor);
+  const status = useStore((s) => s.sensorStatus);
+  const error = useStore((s) => s.sensorError);
+  const [busy, setBusy] = useState(false);
+
+  const pair = (showAll: boolean) => async () => {
+    setBusy(true);
+    await pairSensor(showAll);
+    setBusy(false);
+  };
+
+  return (
+    <>
+      {sensor ? (
+        <>
+          <p>
+            <strong>{sensor.name}</strong>: {SENSOR_STATUS[status]}
+          </p>
+          <button type="button" class="quiet" onClick={() => void forgetSensor()}>
+            Forget this sensor
+          </button>
+        </>
+      ) : (
+        <>
+          <p>Show depth, water speed and heel from an Airmar Bluetooth sensor such as the DST810.</p>
+          <div class="button-row">
+            <button type="button" disabled={busy} onClick={pair(false)}>
+              Find my sensor
+            </button>
+            <button type="button" class="quiet" disabled={busy} onClick={pair(true)}>
+              List every Bluetooth device
+            </button>
+          </div>
+        </>
+      )}
+      {error && (
+        <p class="notice" role="status">
+          {error}
+        </p>
+      )}
+      <p class="fineprint">
+        Close the Airmar CAST app first: the sensor talks to one app at a time. This app only listens and never changes the sensor's settings. Depth is as the
+        sensor reports it, which is below the transducer unless an offset was set in CAST. Wind instruments are not on this link.
+      </p>
+    </>
+  );
+}
 
 export function SettingsDialog({ onClose }: { onClose: () => void }) {
   const settings = useStore((s) => s.settings);
@@ -59,6 +115,13 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
             <input type="number" inputMode="decimal" min="2" max="12" step="0.5" value={settings.motorSpeedKn} onChange={number('motorSpeedKn', 2, 12)} />
           </label>
         </div>
+      )}
+
+      <h3>Boat instruments</h3>
+      {isNative ? (
+        <SensorSettings />
+      ) : (
+        <p class="fineprint">Connecting to the boat's Bluetooth sensor needs the Android app.</p>
       )}
 
       <h3>Chart</h3>

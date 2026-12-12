@@ -1,6 +1,6 @@
 import { currentWind } from '../app/actions';
 import { ago, clockTime, degrees, duration, knots, nm } from '../app/format';
-import { useStore, type AppState } from '../app/store';
+import { fresh, useStore, type AppState } from '../app/store';
 import { tackFor } from '../core/eta';
 import { angleDiff, bearingDeg, compassPoint, distanceNm } from '../core/geo';
 import { markName } from '../core/route';
@@ -103,6 +103,8 @@ export function Instruments({ onWind, onPlan }: { onWind: () => void; onPlan: ()
         </button>
       </section>
 
+      <BoatRow s={s} />
+
       {target && fix && (
         <section class="next">
           <span class="next-name">{markName(route, route.next)}</span>
@@ -128,6 +130,54 @@ export function Instruments({ onWind, onPlan }: { onWind: () => void; onPlan: ()
         </p>
       )}
     </header>
+  );
+}
+
+/** Readings from the boat's own sensor. Only there once a sensor has been set up. */
+function BoatRow({ s }: { s: AppState }) {
+  const at = Date.now();
+  const depth = fresh(s.instruments.depth, at);
+  const water = fresh(s.instruments.waterSpeed, at);
+  const heel = fresh(s.instruments.heel, at);
+  const temp = fresh(s.instruments.waterTemp, at);
+  const any = depth != null || water != null || heel != null || temp != null;
+  const sensor = s.settings.sensor;
+  if (!sensor && !any) return null;
+  if (!any) {
+    return (
+      <p class="boat-status" role="status">
+        {s.sensorStatus === 'connected' ? `${sensor?.name ?? 'Sensor'} connected, waiting for readings` : `Looking for ${sensor?.name ?? 'the sensor'}…`}
+      </p>
+    );
+  }
+  return (
+    <section class="gauges gauges-boat" aria-label="Boat instruments">
+      <div class="gauge">
+        <span class="label">Depth</span>
+        <span class="value">
+          {depth != null ? depth.toFixed(depth < 20 ? 1 : 0) : '--'}
+          <small> m</small>
+        </span>
+      </div>
+      <div class="gauge">
+        <span class="label">Water speed</span>
+        <span class="value">
+          {water != null ? water.toFixed(1) : '--'}
+          <small> kn</small>
+        </span>
+      </div>
+      <div class="gauge">
+        <span class="label">Heel</span>
+        <span class="value">{heel != null ? `${Math.round(Math.abs(heel))}°` : '--°'}</span>
+      </div>
+      <div class="gauge">
+        <span class="label">Water temp</span>
+        <span class="value">
+          {temp != null ? temp.toFixed(1) : '--'}
+          <small> °C</small>
+        </span>
+      </div>
+    </section>
   );
 }
 

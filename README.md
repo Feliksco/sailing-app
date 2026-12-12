@@ -43,6 +43,24 @@ battery. If tracking stops with the screen off, set the app's battery use to
 - The phone buzzes and shows an alert when you reach a tack point or arrive.
 - **Settings → Run demo** sails a simulated boat down your route at 20× speed.
 
+### Boat instruments over Bluetooth
+
+The Android app can show depth, speed through the water, heel and water
+temperature from an Airmar Bluetooth smart sensor (DST810 and similar), which
+sends plain NMEA 0183 text over Bluetooth.
+
+1. Close the Airmar CAST app. The sensor talks to one app at a time.
+2. **Settings → Boat instruments → Find my sensor**, allow the Bluetooth
+   permission, and pick the sensor (its name starts with `DST`).
+3. A second row of gauges appears under the top strip. The app reconnects by
+   itself when the sensor comes back in range.
+
+The app only listens; it never writes to the sensor, so calibration and
+settings stay with CAST. Depth is shown as the sensor reports it: below the
+transducer, unless an offset was set in CAST. These readings are for display
+and are not yet used in the ETA. Wind instruments on NMEA 2000 are not on this
+link; that would take an NMEA 2000 to Wi-Fi gateway.
+
 ## How the ETA is worked out
 
 1. **Wind.** An hourly forecast (Open-Meteo, 10 m wind) is fetched for the
@@ -110,6 +128,6 @@ replace the key before sharing the app more widely.
 
 - `src/core/` navigation maths, boat speed table, wind, ETA, tack suggestions (no UI, fully tested)
 - `src/app/` app state, actions, demo mode
-- `src/platform/` GPS, background service, alerts, keep-awake
+- `src/platform/` GPS, background service, alerts, keep-awake, Bluetooth sensor
 - `src/ui/` chart and screens
 - `android/` the Android wrapper (Capacitor)
