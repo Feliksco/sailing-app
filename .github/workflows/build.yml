@@ -95,9 +95,6 @@ jobs:
       - name: Satellite tiles
         if: always()
         run: npm run test:live -- -t "satellite"
-      - name: Depth tiles at the zoom the app uses
+      - name: Depth tiles
         if: always()
-        run: npm run test:live -- -t "depth tiles at zoom 10"
-      - name: Depth tiles at zoom 13 (informational)
-        if: always()
-        run: npm run test:live -- -t "depth tiles at zoom 13"
+        run: npm run test:live -- -t "depth tiles"

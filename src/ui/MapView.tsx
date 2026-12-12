@@ -13,7 +13,7 @@ const BASES: Record<BaseLayer, () => L.TileLayer> = {
     }),
   depth: () =>
     L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}', {
-      maxNativeZoom: 10,
+      maxNativeZoom: 13,
       maxZoom: 19,
       attribution: 'Esri, GEBCO, NOAA, Garmin',
     }),

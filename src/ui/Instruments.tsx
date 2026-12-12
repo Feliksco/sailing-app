@@ -33,6 +33,8 @@ export function Instruments({ onWind }: { onWind: () => void }) {
   } else if (hasRoute && plan.eta != null) {
     headline = clockTime(plan.eta, now);
     detail = `in ${duration(plan.eta - now)}, ${nm(plan.totalNm)} nm to go`;
+  } else if (hasRoute && plan.legs.length === 0) {
+    detail = 'Start tracking to get an ETA from where the boat is.';
   } else if (hasRoute) {
     detail = `${nm(plan.totalNm)} nm to go. No wind data or speed yet to time it.`;
   }
