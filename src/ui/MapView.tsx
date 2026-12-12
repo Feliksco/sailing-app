@@ -75,6 +75,7 @@ function createChart(el: HTMLElement): () => void {
   const markers = new Map<string, L.Marker>();
   let dragging = false;
   let lastTrack: unknown = null;
+  let lastDrawn: unknown[] = [];
   let hadFix = false;
 
   function markPopup(id: string): HTMLElement {
@@ -225,6 +226,10 @@ function createChart(el: HTMLElement): () => void {
       trackLine.setLatLngs(s.track.map((p) => [p[0], p[1]] as L.LatLngTuple));
       lastTrack = s.track;
     }
+    // Instrument readings arrive every second and change nothing on the chart.
+    const drawn = [s.route, s.plan, s.fix, s.planFromBoat, s.editing, s.follow, s.now, s.manualWind, s.settings];
+    if (lastDrawn.length === drawn.length && drawn.every((v, i) => v === lastDrawn[i])) return;
+    lastDrawn = drawn;
     syncMarkers(s);
     syncRoute(s);
     syncBoat(s);

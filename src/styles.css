@@ -235,6 +235,30 @@ button.gauge-button + .gauge,
   border-left: 1px solid var(--ink);
 }
 
+/* Readings from the boat's own sensor: a second, quieter row. */
+.gauges-boat {
+  border-top: 1px solid var(--ink);
+}
+
+.gauges-boat .gauge {
+  padding: 3px 8px 4px;
+}
+
+.gauges-boat .gauge .value {
+  font-size: 18px;
+}
+
+.boat-status {
+  margin: 0;
+  padding: 3px calc(10px + var(--inset-right)) 4px calc(10px + var(--inset-left));
+  border-top: 1px solid var(--ink);
+  font-size: 12px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .next {
   display: flex;
   align-items: center;
@@ -787,6 +811,12 @@ button.drawer-handle {
 .modal-body > button,
 .modal-body > .fields {
   margin-top: 10px;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .fields {

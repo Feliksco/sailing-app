@@ -21,6 +21,8 @@ export interface Settings {
   seamarks: boolean;
   night: boolean;
   keepAwake: boolean;
+  /** The Bluetooth instrument sensor to reconnect to, if one has been chosen. */
+  sensor: { id: string; name: string } | null;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,7 +35,31 @@ export const DEFAULT_SETTINGS: Settings = {
   seamarks: true,
   night: false,
   keepAwake: true,
+  sensor: null,
 };
+
+/** A value from the boat's instruments and when it arrived (epoch ms, real time). */
+export interface Reading {
+  value: number;
+  t: number;
+}
+
+export interface Instruments {
+  depth: Reading | null;
+  /** Speed through the water. */
+  waterSpeed: Reading | null;
+  heel: Reading | null;
+  waterTemp: Reading | null;
+}
+
+export const NO_INSTRUMENTS: Instruments = { depth: null, waterSpeed: null, heel: null, waterTemp: null };
+
+/** A reading older than this is shown as missing rather than as current. */
+export const READING_MAX_AGE_MS = 10_000;
+
+export function fresh(r: Reading | null, at: number = Date.now()): number | null {
+  return r && at - r.t < READING_MAX_AGE_MS ? r.value : null;
+}
 
 export interface AppState {
   settings: Settings;
@@ -52,6 +78,9 @@ export interface AppState {
   gpsError: string | null;
   /** True when the problem is a refused location permission. */
   gpsDenied: boolean;
+  instruments: Instruments;
+  sensorStatus: 'off' | 'connecting' | 'connected' | 'reconnecting';
+  sensorError: string | null;
   demo: boolean;
   editing: boolean;
   tool: EditTool;
@@ -109,6 +138,9 @@ function initialState(): AppState {
     tracking: 'off',
     gpsError: null,
     gpsDenied: false,
+    instruments: NO_INSTRUMENTS,
+    sensorStatus: 'off',
+    sensorError: null,
     demo: false,
     editing: false,
     tool: 'destination',

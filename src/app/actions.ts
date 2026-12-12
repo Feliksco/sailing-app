@@ -3,13 +3,15 @@
 import { planRoute, updatePerformance, DEFAULT_PERFORMANCE, type Performance, type PlanMark } from '../core/eta';
 import { angleDiff, bearingDeg, compassPoint, destination, distanceNm, type LatLon } from '../core/geo';
 import { bestDownwind, bestUpwind, cruiserPolar, polarSpeed, type Polar } from '../core/polar';
+import { parseSentence, SentenceBuffer, type BoatReadings } from '../core/nmea';
 import { advance, EMPTY_ROUTE, insertionIndex, markName, newId, type Mark, type Route } from '../core/route';
 import { suggestGybes, suggestTacks } from '../core/tacks';
 import { addToHistory, addToTrack, planningSog, toFix, type RawFix, type SpeedBucket, type TrackPoint } from '../core/track';
 import { fetchWind, forecastPoints, manualActive, windAt, type Wind } from '../core/wind';
 import { alertUser, setKeepAwake, watchLocation, type LocationWatch } from '../platform/native';
+import { chooseSensor, closeSensor, openSensor, sensorError } from '../platform/sensor';
 import { now, resetClock, setClockRate } from './clock';
-import { flush, getState, setState, type Settings } from './store';
+import { flush, getState, NO_INSTRUMENTS, setState, type Instruments, type Settings } from './store';
 
 let polarCache: { lengthFt: number; polar: Polar } | null = null;
 
@@ -289,6 +291,104 @@ export function describeWind(w: Pick<Wind, "speedKn" | "dirDeg">): string {
   return `${Math.round(w.speedKn)} kn ${compassPoint(w.dirDeg)}`;
 }
 
+// ---------- Boat instruments over Bluetooth ----------
+
+const sentences = new SentenceBuffer();
+let pendingReadings: BoatReadings = {};
+let readingsTimer: ReturnType<typeof setTimeout> | null = null;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+let sensorSession = 0;
+let sensorFailures = 0;
+
+/** Take in NMEA text from any source. Readings reach the screen at most once a second. */
+export function ingestNmea(text: string): void {
+  for (const line of sentences.push(text)) {
+    const readings = parseSentence(line);
+    if (readings) pendingReadings = { ...pendingReadings, ...readings };
+  }
+  if (readingsTimer == null) readingsTimer = setTimeout(commitReadings, 1000);
+}
+
+function commitReadings(): void {
+  readingsTimer = null;
+  const r = pendingReadings;
+  pendingReadings = {};
+  const t = Date.now();
+  const prev = getState().instruments;
+  const next: Instruments = {
+    // The sensor's own offset turns "below the transducer" into the depth it was set up to show.
+    depth: r.depthM != null ? { value: r.depthM + (r.depthOffsetM ?? 0), t } : prev.depth,
+    waterSpeed: r.stwKn != null ? { value: r.stwKn, t } : prev.waterSpeed,
+    heel: r.heelDeg != null ? { value: r.heelDeg, t } : prev.heel,
+    waterTemp: r.waterTempC != null ? { value: r.waterTempC, t } : prev.waterTemp,
+  };
+  setState({ instruments: next });
+}
+
+async function connectSensor(): Promise<void> {
+  const sensor = getState().settings.sensor;
+  if (!sensor) return;
+  const session = ++sensorSession;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  setState({ sensorStatus: getState().sensorStatus === 'reconnecting' ? 'reconnecting' : 'connecting' });
+  let settled = false;
+  const retry = (message: string | null) => {
+    // A failed attempt can report twice (the link dropping, then the attempt failing).
+    if (session !== sensorSession || !getState().settings.sensor) return;
+    if (settled) {
+      if (message) setState({ sensorError: message });
+      return;
+    }
+    settled = true;
+    sensorFailures++;
+    setState({ sensorStatus: 'reconnecting', sensorError: message });
+    // Out of range or powered down: keep trying quietly, less often once it has been a while.
+    reconnectTimer = setTimeout(() => void connectSensor(), sensorFailures < 10 ? 15_000 : 60_000);
+  };
+  try {
+    // While the demo runs its made-up boat, the real sensor is ignored.
+    await openSensor(
+      sensor.id,
+      (text) => {
+        if (!getState().demo) ingestNmea(text);
+      },
+      () => retry(null),
+    );
+    if (session !== sensorSession || settled) return;
+    sensorFailures = 0;
+    setState({ sensorStatus: 'connected', sensorError: null });
+  } catch (e) {
+    retry(sensorError(e) || null);
+  }
+}
+
+/** Let the user pick a sensor from the phone's Bluetooth list, then connect to it. */
+export async function pairSensor(showAll = false): Promise<void> {
+  try {
+    const device = await chooseSensor(showAll);
+    await forgetSensor();
+    updateSettings({ sensor: device });
+    await connectSensor();
+  } catch (e) {
+    const message = sensorError(e);
+    if (message) setState({ sensorError: message });
+  }
+}
+
+export async function forgetSensor(): Promise<void> {
+  const sensor = getState().settings.sensor;
+  sensorSession++;
+  sensorFailures = 0;
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = null;
+  setState({ sensorStatus: 'off', sensorError: null, instruments: NO_INSTRUMENTS });
+  if (sensor) {
+    updateSettings({ sensor: null });
+    await closeSensor(sensor.id);
+  }
+}
+
 // ---------- Settings and log ----------
 
 export function updateSettings(patch: Partial<Settings>): void {
@@ -383,6 +483,21 @@ function demoTick(): void {
   boat.pos = destination(boat.pos, heading, stepNm);
   boat.heading = heading;
   onFix({ lat: boat.pos.lat, lon: boat.pos.lon, t, accuracy: 4, speedMps: speed / 1.943844, bearing: ((heading % 360) + 360) % 360 });
+  // Made-up instrument readings, sent through the same path as a real sensor.
+  const heel = wind ? Math.sin((angleDiff(wind.dirDeg, heading) * Math.PI) / 180) * Math.min(22, wind.speedKn * 1.2) : 0;
+  const depth = 14 + 6 * Math.sin(t / 400_000) + 2 * Math.sin(t / 53_000);
+  ingestNmea(
+    demoSentence('SDDPT,' + depth.toFixed(2) + ',0.00,140.00') +
+      demoSentence('VMVHW,,,,,' + (speed * 0.97).toFixed(2) + ',N,,K') +
+      demoSentence('YXXDR,A,0.5,D,PTCH,A,' + heel.toFixed(1) + ',D,ROLL') +
+      demoSentence('YXMTW,19.4,C'),
+  );
+}
+
+function demoSentence(body: string): string {
+  let sum = 0;
+  for (let i = 0; i < body.length; i++) sum ^= body.charCodeAt(i);
+  return '$' + body + '*' + sum.toString(16).toUpperCase().padStart(2, '0') + '\r\n';
 }
 
 export function stopDemo(): void {
@@ -391,6 +506,7 @@ export function stopDemo(): void {
   demoBoat = null;
   if (!getState().demo) return;
   resetClock();
+  pendingReadings = {};
   const saved = demoSaved;
   demoSaved = null;
   const s = getState();
@@ -400,6 +516,7 @@ export function stopDemo(): void {
     tracking: 'off',
     fix: null,
     sogKn: 0,
+    instruments: NO_INSTRUMENTS,
     track: saved?.track ?? [],
     history: saved?.history ?? [],
     perf: saved?.perf ?? DEFAULT_PERFORMANCE,
@@ -413,6 +530,7 @@ export function stopDemo(): void {
 export function init(): void {
   replan();
   void refreshWindIfNeeded();
+  if (getState().settings.sensor) void connectSensor();
   setInterval(() => {
     replan();
   }, 5000);
