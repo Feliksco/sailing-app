@@ -318,7 +318,9 @@ function commitReadings(): void {
   const next: Instruments = {
     // The sensor's own offset turns "below the transducer" into the depth it was set up to show.
     depth: r.depthM != null ? { value: r.depthM + (r.depthOffsetM ?? 0), t } : prev.depth,
-    waterSpeed: r.stwKn != null ? { value: r.stwKn, t } : prev.waterSpeed,
+    // The DST810 sends a minus sign on its Bluetooth link for a speed the boat's own
+    // display shows as positive, so the size is shown and the sign dropped.
+    waterSpeed: r.stwKn != null ? { value: Math.abs(r.stwKn), t } : prev.waterSpeed,
     heel: r.heelDeg != null ? { value: r.heelDeg, t } : prev.heel,
     waterTemp: r.waterTempC != null ? { value: r.waterTempC, t } : prev.waterTemp,
   };

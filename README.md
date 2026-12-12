@@ -57,7 +57,9 @@ sends plain NMEA 0183 text over Bluetooth.
 
 The app only listens; it never writes to the sensor, so calibration and
 settings stay with CAST. Depth is shown as the sensor reports it: below the
-transducer, unless an offset was set in CAST. These readings are for display
+transducer, unless an offset was set in CAST. Water speed is shown without a
+sign: the DST810 sends a negative figure over Bluetooth for a speed the boat's
+own display shows as positive. These readings are for display
 and are not yet used in the ETA. Wind instruments on NMEA 2000 are not on this
 link; that would take an NMEA 2000 to Wi-Fi gateway.
 
