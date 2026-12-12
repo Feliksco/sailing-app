@@ -1,6 +1,6 @@
 import { currentWind } from '../app/actions';
 import { ago, clockTime, degrees, duration, knots, nm } from '../app/format';
-import { useStore } from '../app/store';
+import { useStore, type AppState } from '../app/store';
 import { tackFor } from '../core/eta';
 import { angleDiff, bearingDeg, compassPoint, distanceNm } from '../core/geo';
 import { markName } from '../core/route';
@@ -8,30 +8,35 @@ import { averageSog } from '../core/track';
 import { manualActive } from '../core/wind';
 import { isNative, openLocationSettings } from '../platform/native';
 
-export function Instruments({ onWind }: { onWind: () => void }) {
-  const s = useStore((x) => x);
-  const { plan, route, fix, now } = s;
+interface EtaInfo {
+  /** Short label above the time, e.g. "Arrive" or "Arrive Sun". */
+  label: string;
+  /** The time itself, or a stand-in when there is none. */
+  time: string;
+  detail: string;
+  basis: string | null;
+  /** Plain distance-over-speed arrival time, as a cross-check. */
+  simple: string | null;
+  arrived: boolean;
+}
+
+function etaInfo(s: AppState): EtaInfo {
+  const { plan, route, now } = s;
   const hasRoute = route.marks.length > 0;
   const arrived = hasRoute && route.next >= route.marks.length;
-  const wind = currentWind(fix, now);
-  const manual = manualActive(s.manualWind, now);
-  const target = route.marks[route.next];
-  const fixAge = fix ? now - fix.t : 0;
-  const fixLost = s.tracking === 'on' && fix != null && fixAge > 60_000;
-  const live = s.tracking === 'on' && fix != null && !fixLost;
-  const demoDone = s.demo && arrived;
-
-  // A plain "distance over speed" figure, to sanity-check the wind-based ETA.
   const recent = averageSog(s.history, now, 3 * 60_000);
   const simpleEta = plan.totalNm > 0 && recent != null && recent > 0.5 ? now + (plan.totalNm / recent) * 3600_000 : null;
 
-  let headline = '--:--';
+  let label = 'Arrive';
+  let time = '--:--';
   let detail = 'Plot a route to see when you will arrive.';
   if (arrived) {
-    headline = 'Arrived';
+    time = 'Arrived';
     detail = `${markName(route, route.marks.length - 1)} reached.`;
   } else if (hasRoute && plan.eta != null) {
-    headline = clockTime(plan.eta, now);
+    const [hm, day] = clockTime(plan.eta, now).split(' ');
+    time = hm;
+    if (day) label = `Arrive ${day}`;
     detail = `in ${duration(plan.eta - now)}, ${nm(plan.totalNm)} nm to go`;
   } else if (hasRoute && plan.legs.length === 0) {
     detail = 'Start tracking to get an ETA from where the boat is.';
@@ -48,23 +53,36 @@ export function Instruments({ onWind }: { onWind: () => void }) {
           : 'From the wind forecast, leaving the first point now'
         : 'From your average speed (no wind data)';
 
+  return {
+    label,
+    time,
+    detail,
+    basis,
+    simple: simpleEta != null && plan.basis === 'wind' && !arrived ? clockTime(simpleEta, now) : null,
+    arrived,
+  };
+}
+
+/** The slim strip across the top of the chart. */
+export function Instruments({ onWind, onPlan }: { onWind: () => void; onPlan: () => void }) {
+  const s = useStore((x) => x);
+  const { route, fix, now } = s;
+  const eta = etaInfo(s);
+  const wind = currentWind(fix, now);
+  const manual = manualActive(s.manualWind, now);
+  const target = route.marks[route.next];
+  const fixAge = fix ? now - fix.t : 0;
+  const fixLost = s.tracking === 'on' && fix != null && fixAge > 60_000;
+  const live = s.tracking === 'on' && fix != null && !fixLost;
+  const demoDone = s.demo && eta.arrived;
+
   return (
     <header class="instruments">
-      <section class="eta" aria-live="polite">
-        <div class="eta-main">
-          <span class="label">Arrive</span>
-          <strong class="eta-time">{headline}</strong>
-        </div>
-        <div class="eta-side">
-          <p class="eta-detail">{detail}</p>
-          {basis && <p class="eta-basis">{basis}</p>}
-          {simpleEta != null && plan.basis === 'wind' && !arrived && (
-            <p class="eta-basis">At your current speed: {clockTime(simpleEta, now)}</p>
-          )}
-        </div>
-      </section>
-
       <section class="gauges">
+        <button type="button" class="gauge gauge-button" onClick={onPlan} aria-label={`${eta.label} ${eta.time}. ${eta.detail} Open the passage plan.`}>
+          <span class="label">{eta.label}</span>
+          <span class={`value ${eta.arrived ? 'value-word' : ''}`}>{eta.time}</span>
+        </button>
         <div class="gauge">
           <span class="label">Speed</span>
           <span class="value">
@@ -77,7 +95,7 @@ export function Instruments({ onWind }: { onWind: () => void }) {
           <span class="value">{live && fix.cogDeg != null && s.sogKn > 0.3 ? degrees(fix.cogDeg) : '---°'}</span>
         </div>
         <button type="button" class="gauge gauge-button" onClick={onWind} aria-label="Wind: open wind details">
-          <span class="label">{manual ? 'Wind (set by you)' : 'Wind'}</span>
+          <span class="label">{manual ? 'Your wind' : 'Wind'}</span>
           <span class="value">
             {wind ? Math.round(wind.speedKn) : '--'}
             <small> kn {wind ? compassPoint(wind.dirDeg) : ''}</small>
@@ -91,7 +109,6 @@ export function Instruments({ onWind }: { onWind: () => void }) {
           {wind && <TackChip windDir={wind.dirDeg} heading={bearingDeg(fix, target)} />}
           <span class="next-figure">{degrees(bearingDeg(fix, target))}</span>
           <span class="next-figure">{nm(distanceNm(fix, target))} nm</span>
-          {plan.legs[0]?.durationMs != null && <span class="next-figure">{duration(plan.legs[0].durationMs)}</span>}
         </section>
       )}
 
@@ -102,7 +119,7 @@ export function Instruments({ onWind }: { onWind: () => void }) {
               ? `GPS fix lost ${ago(fixAge)}. Figures are from the last fix.`
               : demoDone
                 ? 'Demo finished. Stop the demo to go back to your own position.'
-                : 'Demo: a simulated boat at 20× speed. This is not your position.')}
+                : 'Demo boat at 20× speed. This is not your position.')}
           {s.gpsDenied && isNative && (
             <button type="button" class="quiet notice-action" onClick={openLocationSettings}>
               Open settings
@@ -111,6 +128,24 @@ export function Instruments({ onWind }: { onWind: () => void }) {
         </p>
       )}
     </header>
+  );
+}
+
+/** The arrival time spelled out in full, shown at the top of the plan drawer. */
+export function EtaSummary() {
+  const eta = etaInfo(useStore((x) => x));
+  return (
+    <section class="eta" aria-live="polite">
+      <div class="eta-main">
+        <span class="label">{eta.label}</span>
+        <strong class="eta-time">{eta.time}</strong>
+      </div>
+      <div class="eta-side">
+        <p class="eta-detail">{eta.detail}</p>
+        {eta.basis && <p class="eta-basis">{eta.basis}</p>}
+        {eta.simple && <p class="eta-basis">At your current speed: {eta.simple}</p>}
+      </div>
+    </section>
   );
 }
 

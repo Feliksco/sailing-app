@@ -70,9 +70,9 @@ dd {
 }
 
 .app {
+  position: relative;
   height: 100%;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  overflow: hidden;
 }
 
 /* ---------- Buttons and fields ---------- */
@@ -174,24 +174,101 @@ label.check input {
   color: var(--ink-soft);
 }
 
-/* ---------- Instruments ---------- */
+/* ---------- Instruments: a slim strip over the top of the chart ---------- */
 
 .instruments {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
   padding-top: var(--inset-top);
   background: var(--paper);
   border-bottom: 2px solid var(--ink);
 }
 
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 0 var(--inset-right) 0 var(--inset-left);
+}
+
+.gauge {
+  min-width: 0;
+  padding: 5px 8px 6px;
+  text-align: left;
+  overflow: hidden;
+}
+
+.gauge + .gauge {
+  border-left: 1px solid var(--ink);
+}
+
+.gauge .value {
+  display: block;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.gauge .value small {
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.gauge .value-word {
+  font-size: 17px;
+  line-height: 1.42;
+}
+
+button.gauge-button {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--shoal);
+  font-weight: 400;
+}
+
+button.gauge-button + .gauge,
+.gauge + button.gauge-button {
+  border-left: 1px solid var(--ink);
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px calc(10px + var(--inset-right)) 5px calc(10px + var(--inset-left));
+  background: var(--ink);
+  color: var(--on-strong);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.next-name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.next-figure,
+.next .tack {
+  flex: none;
+}
+
+/* The arrival time in full, at the top of the plan drawer. */
 .eta {
   display: flex;
   align-items: flex-end;
   gap: 14px;
-  padding: 8px calc(14px + var(--inset-right)) 8px calc(14px + var(--inset-left));
+  padding-bottom: 14px;
 }
 
 .eta-time {
   display: block;
-  font-size: 46px;
+  font-size: 44px;
   line-height: 1;
   letter-spacing: -0.01em;
   white-space: nowrap;
@@ -209,62 +286,6 @@ label.check input {
 .eta-basis {
   font-size: 12px;
   color: var(--ink-soft);
-}
-
-.gauges {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  border-top: 1px solid var(--ink);
-}
-
-.gauge {
-  padding: 6px 14px 7px;
-  text-align: left;
-}
-
-.gauge + .gauge {
-  border-left: 1px solid var(--ink);
-}
-
-.gauge .value {
-  display: block;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
-  white-space: nowrap;
-}
-
-.gauge .value small {
-  font-size: 13px;
-  font-weight: 400;
-}
-
-button.gauge-button {
-  min-height: 0;
-  border: 0;
-  border-left: 1px solid var(--ink);
-  border-radius: 0;
-  background: var(--shoal);
-  font-weight: 400;
-}
-
-.next {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 7px calc(14px + var(--inset-right)) 7px calc(14px + var(--inset-left));
-  border-top: 1px solid var(--ink);
-  background: var(--ink);
-  color: var(--on-strong);
-  font-weight: 700;
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.next-name {
-  margin-right: auto;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .tack {
@@ -289,7 +310,7 @@ button.gauge-button {
 }
 
 .notice {
-  padding: 7px 14px;
+  padding: 5px calc(10px + var(--inset-right)) 5px calc(10px + var(--inset-left));
   background: var(--port);
   color: #ffffff;
   font-size: 13px;
@@ -301,16 +322,13 @@ button.gauge-button {
   color: var(--ink);
 }
 
-/* ---------- Chart ---------- */
-
-.chart {
-  position: relative;
-  min-height: 0;
-}
+/* ---------- Chart: fills the whole screen, everything else floats on it ---------- */
 
 .map {
   position: absolute;
   inset: 0;
+  z-index: 0;
+  isolation: isolate;
   background: var(--shoal);
   font-family: inherit;
 }
@@ -322,43 +340,17 @@ button.gauge-button {
 .map-buttons {
   position: absolute;
   right: calc(10px + var(--inset-right));
-  bottom: 28px;
-  z-index: 500;
+  bottom: calc(var(--peek, 96px) + 26px);
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
 }
 
-.editbar {
-  position: absolute;
-  top: 10px;
-  left: calc(10px + var(--inset-left));
-  right: calc(10px + var(--inset-right));
-  z-index: 500;
-  padding: 8px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--paper);
-}
-
-.editbar-hint {
-  margin-top: 6px;
-  font-size: 13px;
-}
-
-.segmented {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-
-.segmented button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-
-.segmented button:last-child {
-  border-left: 0;
-  border-radius: 0 6px 6px 0;
+/* Keep the map credits readable above the drawer. */
+.leaflet-bottom {
+  bottom: var(--peek, 96px);
 }
 
 .leaflet-container {
@@ -524,38 +516,69 @@ button.gauge-button {
   filter: invert(1) hue-rotate(180deg) brightness(0.55) sepia(0.6) saturate(1.6);
 }
 
-/* ---------- Bottom sheet ---------- */
+/* ---------- Drawer: slides up over the chart ---------- */
 
-.sheet {
+.drawer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
   border-top: 2px solid var(--ink);
+  border-radius: 14px 14px 0 0;
   background: var(--paper);
-  min-height: 0;
 }
 
-.sheet-body {
-  max-height: 52vh;
+button.drawer-handle {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 0;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 14px 14px 0 0;
+  background: transparent;
+  touch-action: none;
+}
+
+.drawer-grip {
+  width: 44px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--ink);
+}
+
+.drawer-body {
+  max-height: min(60vh, calc(100vh - 250px));
+  max-height: min(60dvh, calc(100dvh - 250px));
   overflow-y: auto;
-  padding: 12px calc(14px + var(--inset-right)) 4px calc(14px + var(--inset-left));
+  overscroll-behavior: contain;
+  padding: 4px calc(14px + var(--inset-right)) 8px calc(14px + var(--inset-left));
   border-bottom: 1px solid var(--ink);
 }
 
-.sheet-body h2,
+.drawer-body h2,
 .modal h2 {
   font-size: 18px;
 }
 
-.sheet-body h2 + * {
+.drawer-body h2 + * {
   margin-top: 8px;
 }
 
-.sheet-body h2:not(:first-child) {
+.drawer-body h2:not(:first-of-type) {
   margin-top: 22px;
 }
 
 .bar {
   display: flex;
   gap: 8px;
-  padding: 8px calc(10px + var(--inset-right)) calc(8px + var(--inset-bottom)) calc(10px + var(--inset-left));
+  padding: 0 calc(10px + var(--inset-right)) calc(8px + var(--inset-bottom)) calc(10px + var(--inset-left));
+}
+
+.drawer-open .bar {
+  padding-top: 8px;
 }
 
 .bar button {
@@ -566,6 +589,37 @@ button.gauge-button {
 
 .bar .primary {
   flex: 2 1 auto;
+}
+
+.editing {
+  padding-top: 10px;
+}
+
+.editing-hint {
+  padding: 0 calc(12px + var(--inset-right)) 8px calc(12px + var(--inset-left));
+  font-size: 13px;
+}
+
+.editing .segmented {
+  flex: 3 1 auto;
+}
+
+.editing .bar .primary {
+  flex: 1 1 auto;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.segmented button:last-child {
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
 }
 
 .empty {
@@ -762,28 +816,23 @@ button.gauge-button {
   }
 }
 
-/* Landscape phones: keep the instruments from eating the chart. */
+/* Landscape phones: keep the drawer to one side so the chart stays open. */
 @media (orientation: landscape) and (max-height: 520px) {
-  .app {
-    grid-template-columns: minmax(250px, 34%) 1fr;
-    grid-template-rows: minmax(0, 1fr) auto;
-  }
-  .instruments {
-    grid-row: 1 / 3;
-    border-bottom: 0;
+  .drawer {
+    right: auto;
+    width: min(400px, 55%);
     border-right: 2px solid var(--ink);
-    overflow-y: auto;
+    border-radius: 0 14px 0 0;
   }
-  .eta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+  .drawer-body {
+    max-height: calc(100vh - 190px);
+    max-height: calc(100dvh - 190px);
   }
-  .next {
-    flex-wrap: wrap;
+  .leaflet-bottom {
+    bottom: 0;
   }
-  .sheet-body {
-    max-height: 60vh;
+  .map-buttons {
+    bottom: 26px;
   }
 }
 

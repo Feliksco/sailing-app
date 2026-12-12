@@ -30,6 +30,9 @@ battery. If tracking stops with the screen off, set the app's battery use to
 - **Edit route**, then tap the chart where you are going. After that, each tap
   adds a **tack point**; drag a point to move it, tap it to remove it or to
   head for it next. Long-press the chart to add a point without editing.
+- The chart fills the screen. A strip along the top shows arrival time, speed,
+  course and wind; pull up the drawer at the bottom (or tap **Plan**) for the
+  full plan, and push it down again to get the chart back.
 - **Plan** lists every leg: course, distance, expected wind, which tack you
   will be on, speed and arrival time. A leg too close to the wind to sail
   straight is drawn dotted and offers to add 1, 3 or 5 tack points for you.
