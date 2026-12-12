@@ -1,0 +1,123 @@
+import { currentWind } from '../app/actions';
+import { ago, clockTime, degrees, duration, knots, nm } from '../app/format';
+import { useStore } from '../app/store';
+import { tackFor } from '../core/eta';
+import { angleDiff, bearingDeg, compassPoint, distanceNm } from '../core/geo';
+import { markName } from '../core/route';
+import { averageSog } from '../core/track';
+import { manualActive } from '../core/wind';
+import { isNative, openLocationSettings } from '../platform/native';
+
+export function Instruments({ onWind }: { onWind: () => void }) {
+  const s = useStore((x) => x);
+  const { plan, route, fix, now } = s;
+  const hasRoute = route.marks.length > 0;
+  const arrived = hasRoute && route.next >= route.marks.length;
+  const wind = currentWind(fix, now);
+  const manual = manualActive(s.manualWind, now);
+  const target = route.marks[route.next];
+  const fixAge = fix ? now - fix.t : 0;
+  const fixLost = s.tracking === 'on' && fix != null && fixAge > 60_000;
+  const live = s.tracking === 'on' && fix != null && !fixLost;
+  const demoDone = s.demo && arrived;
+
+  // A plain "distance over speed" figure, to sanity-check the wind-based ETA.
+  const recent = averageSog(s.history, now, 3 * 60_000);
+  const simpleEta = plan.totalNm > 0 && recent != null && recent > 0.5 ? now + (plan.totalNm / recent) * 3600_000 : null;
+
+  let headline = '--:--';
+  let detail = 'Plot a route to see when you will arrive.';
+  if (arrived) {
+    headline = 'Arrived';
+    detail = `${markName(route, route.marks.length - 1)} reached.`;
+  } else if (hasRoute && plan.eta != null) {
+    headline = clockTime(plan.eta, now);
+    detail = `in ${duration(plan.eta - now)}, ${nm(plan.totalNm)} nm to go`;
+  } else if (hasRoute) {
+    detail = `${nm(plan.totalNm)} nm to go. No wind data or speed yet to time it.`;
+  }
+
+  const basis =
+    arrived || !hasRoute || plan.eta == null
+      ? null
+      : plan.basis === 'wind'
+        ? s.planFromBoat
+          ? 'From the wind forecast and how you are sailing'
+          : 'From the wind forecast, leaving the first point now'
+        : 'From your average speed (no wind data)';
+
+  return (
+    <header class="instruments">
+      <section class="eta" aria-live="polite">
+        <div class="eta-main">
+          <span class="label">Arrive</span>
+          <strong class="eta-time">{headline}</strong>
+        </div>
+        <div class="eta-side">
+          <p class="eta-detail">{detail}</p>
+          {basis && <p class="eta-basis">{basis}</p>}
+          {simpleEta != null && plan.basis === 'wind' && !arrived && (
+            <p class="eta-basis">At your current speed: {clockTime(simpleEta, now)}</p>
+          )}
+        </div>
+      </section>
+
+      <section class="gauges">
+        <div class="gauge">
+          <span class="label">Speed</span>
+          <span class="value">
+            {live ? knots(s.sogKn) : '--'}
+            <small> kn</small>
+          </span>
+        </div>
+        <div class="gauge">
+          <span class="label">Course</span>
+          <span class="value">{live && fix.cogDeg != null && s.sogKn > 0.3 ? degrees(fix.cogDeg) : '---°'}</span>
+        </div>
+        <button type="button" class="gauge gauge-button" onClick={onWind} aria-label="Wind: open wind details">
+          <span class="label">{manual ? 'Wind (set by you)' : 'Wind'}</span>
+          <span class="value">
+            {wind ? Math.round(wind.speedKn) : '--'}
+            <small> kn {wind ? compassPoint(wind.dirDeg) : ''}</small>
+          </span>
+        </button>
+      </section>
+
+      {target && fix && (
+        <section class="next">
+          <span class="next-name">{markName(route, route.next)}</span>
+          {wind && <TackChip windDir={wind.dirDeg} heading={bearingDeg(fix, target)} />}
+          <span class="next-figure">{degrees(bearingDeg(fix, target))}</span>
+          <span class="next-figure">{nm(distanceNm(fix, target))} nm</span>
+          {plan.legs[0]?.durationMs != null && <span class="next-figure">{duration(plan.legs[0].durationMs)}</span>}
+        </section>
+      )}
+
+      {(s.gpsError || fixLost || s.demo) && (
+        <p class={`notice ${s.demo && !s.gpsError ? 'notice-info' : ''}`} role="status">
+          {s.gpsError ??
+            (fixLost
+              ? `GPS fix lost ${ago(fixAge)}. Figures are from the last fix.`
+              : demoDone
+                ? 'Demo finished. Stop the demo to go back to your own position.'
+                : 'Demo: a simulated boat at 20× speed. This is not your position.')}
+          {s.gpsDenied && isNative && (
+            <button type="button" class="quiet notice-action" onClick={openLocationSettings}>
+              Open settings
+            </button>
+          )}
+        </p>
+      )}
+    </header>
+  );
+}
+
+function TackChip({ windDir, heading }: { windDir: number; heading: number }) {
+  const off = Math.abs(angleDiff(windDir, heading));
+  const tack = tackFor(windDir, heading);
+  return (
+    <span class={`tack tack-${tack}`} title={`Wind ${Math.round(off)}° off the bow, ${tack} tack`}>
+      {tack === 'port' ? 'Port' : 'Stbd'} {Math.round(off)}°
+    </span>
+  );
+}

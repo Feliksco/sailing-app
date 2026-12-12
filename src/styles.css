@@ -1,0 +1,801 @@
+/*
+  Colours come from paper nautical charts: white deep water, pale blue shoals,
+  buff land, magenta for anything the navigator adds, and port red / starboard
+  green for which side the wind is on. Type is B612, drawn for aircraft cockpit
+  displays, because this is read at arm's length in bright sun.
+*/
+:root {
+  --paper: #ffffff;
+  --ink: #0b2a3d;
+  --ink-soft: #4d6676;
+  --shoal: #dcedf6;
+  --buff: #f7e9b9;
+  --magenta: #b4147e;
+  --port: #c8102e;
+  --starboard: #0a7d3c;
+  --on-strong: #ffffff;
+  --scrim: rgba(11, 42, 61, 0.55);
+  --halo: #ffffff;
+  --inset-top: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+  --inset-bottom: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+  --inset-left: var(--safe-area-inset-left, env(safe-area-inset-left, 0px));
+  --inset-right: var(--safe-area-inset-right, env(safe-area-inset-right, 0px));
+}
+
+/* Night: red on black keeps your eyes adjusted to the dark. */
+:root.night {
+  --paper: #000000;
+  --ink: #f0453a;
+  --ink-soft: #a8342c;
+  --shoal: #1c0605;
+  --buff: #2a0a08;
+  --magenta: #ff6a5f;
+  --port: #ff5a4f;
+  --starboard: #c9a227;
+  --on-strong: #000000;
+  --scrim: rgba(0, 0, 0, 0.7);
+  --halo: #000000;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  font-family: 'B612', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  user-select: none;
+}
+
+p,
+h2,
+h3,
+ol,
+dl,
+dd {
+  margin: 0;
+}
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+
+/* ---------- Buttons and fields ---------- */
+
+button,
+select,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:disabled {
+  border-color: var(--ink-soft);
+  color: var(--ink-soft);
+  cursor: default;
+}
+
+button[aria-pressed='true'],
+button[aria-expanded='true'] {
+  background: var(--ink);
+  color: var(--on-strong);
+}
+
+button.primary {
+  background: var(--ink);
+  color: var(--on-strong);
+}
+
+button.primary-on {
+  background: var(--magenta);
+  border-color: var(--magenta);
+}
+
+button.quiet {
+  min-height: 40px;
+  border-width: 1px;
+  font-weight: 400;
+}
+
+button.danger {
+  border-color: var(--port);
+  color: var(--port);
+}
+
+:focus-visible {
+  outline: 3px solid var(--magenta);
+  outline-offset: 2px;
+}
+
+input[type='number'],
+select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  font-size: 18px;
+  user-select: text;
+}
+
+label {
+  display: block;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+label.check input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: var(--ink);
+}
+
+.label {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* ---------- Instruments ---------- */
+
+.instruments {
+  padding-top: var(--inset-top);
+  background: var(--paper);
+  border-bottom: 2px solid var(--ink);
+}
+
+.eta {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding: 8px calc(14px + var(--inset-right)) 8px calc(14px + var(--inset-left));
+}
+
+.eta-time {
+  display: block;
+  font-size: 46px;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.eta-side {
+  min-width: 0;
+  padding-bottom: 2px;
+}
+
+.eta-detail {
+  font-weight: 700;
+}
+
+.eta-basis {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.gauges {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 1px solid var(--ink);
+}
+
+.gauge {
+  padding: 6px 14px 7px;
+  text-align: left;
+}
+
+.gauge + .gauge {
+  border-left: 1px solid var(--ink);
+}
+
+.gauge .value {
+  display: block;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.gauge .value small {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+button.gauge-button {
+  min-height: 0;
+  border: 0;
+  border-left: 1px solid var(--ink);
+  border-radius: 0;
+  background: var(--shoal);
+  font-weight: 400;
+}
+
+.next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px calc(14px + var(--inset-right)) 7px calc(14px + var(--inset-left));
+  border-top: 1px solid var(--ink);
+  background: var(--ink);
+  color: var(--on-strong);
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.next-name {
+  margin-right: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tack {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 3px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.tack-port {
+  background: var(--port);
+}
+
+.tack-starboard {
+  background: var(--starboard);
+}
+
+:root.night .tack {
+  color: #000000;
+}
+
+.notice {
+  padding: 7px 14px;
+  background: var(--port);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.notice-info {
+  background: var(--buff);
+  color: var(--ink);
+}
+
+/* ---------- Chart ---------- */
+
+.chart {
+  position: relative;
+  min-height: 0;
+}
+
+.map {
+  position: absolute;
+  inset: 0;
+  background: var(--shoal);
+  font-family: inherit;
+}
+
+.map-editing {
+  cursor: crosshair;
+}
+
+.map-buttons {
+  position: absolute;
+  right: calc(10px + var(--inset-right));
+  bottom: 28px;
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.editbar {
+  position: absolute;
+  top: 10px;
+  left: calc(10px + var(--inset-left));
+  right: calc(10px + var(--inset-right));
+  z-index: 500;
+  padding: 8px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.editbar-hint {
+  margin-top: 6px;
+  font-size: 13px;
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+}
+
+.segmented button:last-child {
+  border-left: 0;
+  border-radius: 0 6px 6px 0;
+}
+
+.leaflet-container {
+  font: inherit;
+}
+
+.leaflet-control-attribution {
+  font-size: 10px;
+}
+
+.track-line {
+  stroke: var(--ink);
+  stroke-width: 3;
+  stroke-dasharray: 1 6;
+  stroke-linecap: round;
+  fill: none;
+}
+
+.leg-line {
+  stroke: var(--magenta);
+  stroke-width: 4;
+  stroke-linecap: round;
+  fill: none;
+  filter: drop-shadow(0 0 1.5px var(--halo));
+}
+
+.leg-port {
+  stroke: var(--port);
+}
+
+.leg-starboard {
+  stroke: var(--starboard);
+}
+
+.leg-current {
+  stroke-width: 6;
+}
+
+/* A leg that has to be tacked or gybed is not a line you can actually sail. */
+.leg-zigzag {
+  stroke: var(--magenta);
+  stroke-dasharray: 3 11;
+}
+
+.leg-passed {
+  stroke: var(--ink-soft);
+  stroke-width: 2;
+  filter: none;
+}
+
+.mark-icon {
+  display: grid;
+  place-items: center;
+}
+
+.mark-pin {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.mark-tack {
+  border-radius: 50%;
+}
+
+.mark-mark {
+  border-radius: 4px;
+}
+
+/* The destination is a chart-style ringed dot. */
+.mark-destination {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--magenta);
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--magenta) 0 5px, #ffffff 6px);
+}
+
+.mark-next {
+  border-color: var(--magenta);
+  background: var(--magenta);
+  color: #ffffff;
+}
+
+.mark-destination.mark-next {
+  background: radial-gradient(circle, #ffffff 0 5px, var(--magenta) 6px);
+}
+
+.mark-passed {
+  border-color: var(--ink-soft);
+  color: var(--ink-soft);
+  opacity: 0.7;
+}
+
+.map-editing .mark-pin {
+  box-shadow: 0 0 0 4px rgba(180, 20, 126, 0.25);
+}
+
+.boat {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+.boat-hull,
+.boat-nogo {
+  position: absolute;
+  transform-origin: 50% 50%;
+}
+
+.boat-hull {
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  fill: var(--ink);
+  stroke: #ffffff;
+  stroke-width: 2;
+}
+
+.boat-nogo {
+  left: -100px;
+  top: -100px;
+  width: 200px;
+  height: 200px;
+  fill: rgba(200, 16, 46, 0.13);
+  stroke: rgba(200, 16, 46, 0.55);
+  stroke-width: 1.5;
+}
+
+.leaflet-popup-content-wrapper {
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.leaflet-popup-tip {
+  background: var(--ink);
+  box-shadow: none;
+}
+
+.leaflet-popup-content {
+  margin: 10px;
+}
+
+.mark-popup {
+  display: grid;
+  gap: 8px;
+  min-width: 190px;
+  font-size: 15px;
+}
+
+:root.night .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.55) sepia(0.6) saturate(1.6);
+}
+
+/* ---------- Bottom sheet ---------- */
+
+.sheet {
+  border-top: 2px solid var(--ink);
+  background: var(--paper);
+  min-height: 0;
+}
+
+.sheet-body {
+  max-height: 52vh;
+  overflow-y: auto;
+  padding: 12px calc(14px + var(--inset-right)) 4px calc(14px + var(--inset-left));
+  border-bottom: 1px solid var(--ink);
+}
+
+.sheet-body h2,
+.modal h2 {
+  font-size: 18px;
+}
+
+.sheet-body h2 + * {
+  margin-top: 8px;
+}
+
+.sheet-body h2:not(:first-child) {
+  margin-top: 22px;
+}
+
+.bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px calc(10px + var(--inset-right)) calc(8px + var(--inset-bottom)) calc(10px + var(--inset-left));
+}
+
+.bar button {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  white-space: nowrap;
+}
+
+.bar .primary {
+  flex: 2 1 auto;
+}
+
+.empty {
+  padding: 12px;
+  border: 1px dashed var(--ink-soft);
+  border-radius: 6px;
+}
+
+.legs {
+  padding: 0;
+  list-style: none;
+  counter-reset: leg;
+}
+
+.leg {
+  padding: 10px 0;
+  border-top: 1px solid var(--ink);
+  counter-increment: leg;
+}
+
+.leg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.leg-name::before {
+  content: counter(leg) '. ';
+  color: var(--ink-soft);
+  font-weight: 400;
+}
+
+.leg-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 12px;
+  margin-top: 8px;
+}
+
+.leg-facts dt {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.leg-facts dd {
+  font-weight: 700;
+}
+
+.leg-warning {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 10px;
+  border-left: 4px solid var(--magenta);
+  background: var(--buff);
+  font-size: 14px;
+}
+
+.suggest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.suggest button {
+  min-width: 48px;
+}
+
+.leg-note,
+.fineprint {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.speedlog svg {
+  display: block;
+  width: 100%;
+  height: 72px;
+  border-bottom: 1px solid var(--ink);
+  border-left: 1px solid var(--ink);
+  background: var(--shoal);
+}
+
+.speedlog-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+
+.speedlog-avg {
+  stroke: var(--magenta);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.speedlog-scale {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 3px;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+/* ---------- Dialogs ---------- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: var(--scrim);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 520px);
+  max-height: calc(100% - var(--inset-top) - 24px);
+  border: 2px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 12px 12px 0 0;
+  background: var(--paper);
+  outline: none;
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--ink);
+}
+
+.modal-body {
+  overflow-y: auto;
+  padding: 4px 14px calc(18px + var(--inset-bottom));
+}
+
+.modal-body h3 {
+  margin-top: 20px;
+  font-size: 16px;
+}
+
+.modal-body h3 + * {
+  margin-top: 6px;
+}
+
+.modal-body > p,
+.modal-body > label,
+.modal-body > button,
+.modal-body > .fields {
+  margin-top: 10px;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  align-items: end;
+}
+
+.compass {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  margin-top: 10px;
+}
+
+.compass button {
+  min-height: 44px;
+  padding: 0;
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* Landscape phones: keep the instruments from eating the chart. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .app {
+    grid-template-columns: minmax(250px, 34%) 1fr;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .instruments {
+    grid-row: 1 / 3;
+    border-bottom: 0;
+    border-right: 2px solid var(--ink);
+    overflow-y: auto;
+  }
+  .eta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+  .next {
+    flex-wrap: wrap;
+  }
+  .sheet-body {
+    max-height: 60vh;
+  }
+}
+
+.map-buttons button {
+  text-align: left;
+  line-height: 1.15;
+}
+
+.notice-action {
+  display: block;
+  margin-top: 6px;
+  border-color: #ffffff;
+  background: transparent;
+  color: #ffffff;
+}
