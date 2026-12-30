@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { seriesNewestFirst } from '../src/core/station';
 import { fetchWind, forecastAt } from '../src/core/wind';
 
 const sydney = { lat: -33.85, lon: 151.27 };
@@ -41,6 +42,17 @@ describe('live services', () => {
     const field = await fetchWind([sydney], Date.now());
     expect(field.points).toHaveLength(1);
     expect(forecastAt(field, sydney, Date.now())).not.toBeNull();
+  });
+
+  it('yacht club weather station file has the shape the app reads', async () => {
+    const res = await fetch('https://www.morningtonyc.com.au/weathercam/data/wind_spd_actuals_last60.json', { headers: HEADERS });
+    expect(res.status).toBe(200);
+    const series = seriesNewestFirst(await res.json());
+    expect(series).toHaveLength(60);
+    const values = series.filter((v): v is number => v != null);
+    expect(values.length).toBeGreaterThan(30);
+    for (const v of values) expect(v).toBeGreaterThanOrEqual(0);
+    for (const v of values) expect(v).toBeLessThan(150);
   });
 
   it('OpenStreetMap tiles load', async () => {

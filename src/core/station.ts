@@ -1,0 +1,183 @@
+// Readings from a shore weather station, as published by Mornington Yacht Club
+// for its own weather page. Each "last 60 minutes" file looks like
+//   {"data":[["Time","Knots"],[1,7.00],[2,4.28], ... [60,5.25]]}
+// where row 1 is the newest minute and row 60 the oldest. general_vals.json has
+// the same shape, with a numbered list of one-off values.
+
+export interface StationFiles {
+  windSpeed: unknown;
+  /** Row N is the N-minute rolling average. */
+  windAverages: unknown;
+  windDir: unknown;
+  pressure: unknown;
+  temperature: unknown;
+  general: unknown;
+  /** Corrected direction for today's strongest gust; optional. */
+  maxWind: unknown;
+}
+
+export interface StationReport {
+  windKn: number | null;
+  avg10Kn: number | null;
+  avg20Kn: number | null;
+  /** Direction the wind is coming from, with sensor glitches removed. */
+  dirDeg: number | null;
+  dirAvg5Deg: number | null;
+  maxKn: number | null;
+  maxDirDeg: number | null;
+  /** Local time at the station, "HH:MM". */
+  maxTime: string | null;
+  pressureHpa: number | null;
+  /** Change in pressure; positive is rising. */
+  trend1hHpa: number | null;
+  trend3hHpa: number | null;
+  tempC: number | null;
+  minTempC: number | null;
+  maxTempC: number | null;
+  /** Last hour, oldest first, one value a minute. */
+  speedSeries: (number | null)[];
+  dirSeries: (number | null)[];
+}
+
+// Where each value sits in general_vals.json.
+const GENERAL = { maxKn: 5, maxDir: 6, maxStamp: 7, trend1h: 10, trend3h: 11, minTemp: 20, maxTemp: 21 } as const;
+
+function rows(json: unknown): [number, unknown][] {
+  const data = (json as { data?: unknown } | null)?.data;
+  if (!Array.isArray(data)) return [];
+  const out: [number, unknown][] = [];
+  for (const row of data) {
+    if (Array.isArray(row) && typeof row[0] === 'number' && Number.isInteger(row[0])) out.push([row[0], row[1]]);
+  }
+  return out;
+}
+
+function reading(v: unknown): number | null {
+  if (typeof v !== 'number' && typeof v !== 'string') return null;
+  if (typeof v === 'string' && v.trim() === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+/** A "last 60 minutes" file as plain values, newest first (index 0 is one minute ago). */
+export function seriesNewestFirst(json: unknown): (number | null)[] {
+  const all = rows(json);
+  const length = all.reduce((max, [n]) => (n >= 1 && n <= 240 ? Math.max(max, n) : max), 0);
+  const out: (number | null)[] = new Array(length).fill(null);
+  for (const [n, v] of all) if (n >= 1 && n <= length) out[n - 1] = reading(v);
+  return out;
+}
+
+/** general_vals.json as a lookup from position to value. */
+export function generalValues(json: unknown): Map<number, unknown> {
+  return new Map(rows(json));
+}
+
+/** Average of compass bearings, which cannot be averaged like ordinary numbers. */
+export function circularMean(degs: (number | null)[]): number | null {
+  let sin = 0;
+  let cos = 0;
+  let n = 0;
+  for (const d of degs) {
+    if (d == null) continue;
+    sin += Math.sin((d * Math.PI) / 180);
+    cos += Math.cos((d * Math.PI) / 180);
+    n++;
+  }
+  if (n === 0) return null;
+  return ((Math.atan2(sin / n, cos / n) * 180) / Math.PI + 360) % 360;
+}
+
+const ZERO_TOLERANCE = 2;
+const NORTH_BAND = 3;
+const SUSTAINED_RUN = 4;
+
+/**
+ * The club's wind vane sometimes reports a false 0° in strong W/NW wind. This is
+ * the club's own rule for its page: a zero is believed only if the last good
+ * bearing was within 3° of north, or the zero lasts four minutes or more.
+ * Otherwise the last good bearing is held. Takes and returns oldest first.
+ */
+export function correctZeroBug(oldestFirst: (number | null)[]): (number | null)[] {
+  const out: (number | null)[] = new Array(oldestFirst.length).fill(null);
+  const isZero = (v: number | null) => v != null && Math.abs(v) <= ZERO_TOLERANCE;
+  let lastValid: number | null = null;
+  let i = 0;
+  while (i < oldestFirst.length) {
+    const v = oldestFirst[i];
+    if (!isZero(v)) {
+      out[i] = v;
+      if (v != null) lastValid = v;
+      i++;
+      continue;
+    }
+    let j = i;
+    while (j < oldestFirst.length && isZero(oldestFirst[j])) j++;
+    const nearNorth = lastValid != null && (lastValid <= NORTH_BAND || lastValid >= 360 - NORTH_BAND);
+    const genuine = j - i >= SUSTAINED_RUN || nearNorth || lastValid == null;
+    for (let k = i; k < j; k++) out[k] = genuine ? oldestFirst[k] : lastValid;
+    if (genuine) lastValid = oldestFirst[j - 1];
+    i = j;
+  }
+  return out;
+}
+
+/** Bureau of Meteorology wind warning names. Null at 25 knots and under. */
+export function windCategory(kn: number | null): string | null {
+  if (kn == null) return null;
+  if (kn >= 64) return 'Hurricane force';
+  if (kn >= 48) return 'Storm force';
+  if (kn >= 34) return 'Gale force';
+  if (kn > 25) return 'Strong wind';
+  return null;
+}
+
+/** "HH:MM" from the station's YYYYMMDDHHMMSS stamps. */
+export function stampTime(raw: unknown): string | null {
+  const s = String(raw ?? '');
+  return /^\d{14}$/.test(s) ? `${s.slice(8, 10)}:${s.slice(10, 12)}` : null;
+}
+
+function bearing(v: unknown): number | null {
+  const n = reading(v);
+  return n != null && n >= 0 && n <= 360 ? n : null;
+}
+
+export function buildReport(files: StationFiles): StationReport {
+  const speed = seriesNewestFirst(files.windSpeed);
+  const averages = seriesNewestFirst(files.windAverages);
+  const dirSeries = correctZeroBug(seriesNewestFirst(files.windDir).map(bearing).reverse());
+  const general = generalValues(files.general);
+  const maxStamp = general.get(GENERAL.maxStamp);
+
+  // The station's own direction for the strongest gust can be the false zero;
+  // the club publishes a corrected one alongside, matched by its time stamp.
+  const corrected = files.maxWind as { max_wind_timestamp?: unknown; corrected_max_wind_direction?: unknown } | null;
+  const nativeMaxDir = bearing(general.get(GENERAL.maxDir));
+  const correctedMaxDir =
+    corrected && String(corrected.max_wind_timestamp ?? '') === String(maxStamp ?? '-') ? bearing(corrected.corrected_max_wind_direction) : null;
+
+  return {
+    windKn: speed[0] ?? null,
+    avg10Kn: averages[9] ?? null,
+    avg20Kn: averages[19] ?? null,
+    dirDeg: dirSeries[dirSeries.length - 1] ?? null,
+    dirAvg5Deg: circularMean(dirSeries.slice(-5)),
+    maxKn: reading(general.get(GENERAL.maxKn)),
+    maxDirDeg: correctedMaxDir ?? (nativeMaxDir === 0 ? null : nativeMaxDir),
+    maxTime: stampTime(maxStamp),
+    pressureHpa: seriesNewestFirst(files.pressure)[0] ?? null,
+    trend1hHpa: reading(general.get(GENERAL.trend1h)),
+    trend3hHpa: reading(general.get(GENERAL.trend3h)),
+    tempC: seriesNewestFirst(files.temperature)[0] ?? null,
+    minTempC: reading(general.get(GENERAL.minTemp)),
+    maxTempC: reading(general.get(GENERAL.maxTemp)),
+    speedSeries: speed.slice().reverse(),
+    dirSeries,
+  };
+}
+
+/** True when the report has nothing in it worth showing. */
+export function isEmpty(r: StationReport): boolean {
+  return r.windKn == null && r.dirDeg == null && r.pressureHpa == null && r.tempC == null;
+}

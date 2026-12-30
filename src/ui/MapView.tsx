@@ -294,7 +294,7 @@ function createChart(el: HTMLElement): () => void {
   };
 }
 
-export function MapView() {
+export function MapView({ onWeather }: { onWeather: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const follow = useStore((s) => s.follow);
   const hasFix = useStore((s) => s.fix != null);
@@ -309,10 +309,16 @@ export function MapView() {
     <>
       <div ref={ref} class="map" />
       <div class="map-buttons">
-        <button type="button" onClick={() => setState({ settings: { ...getState().settings, baseLayer: nextLayer[layer] } })} aria-label={`Chart background: ${layerName[layer]}. Tap to change.`}>
-          <span class="label">Chart</span>
-          {layerName[layer]}
-        </button>
+        <div class="map-button-row">
+          <button type="button" onClick={onWeather} aria-label="Weather: the yacht club's station and harbour camera">
+            <span class="label">Club</span>
+            Weather
+          </button>
+          <button type="button" onClick={() => setState({ settings: { ...getState().settings, baseLayer: nextLayer[layer] } })} aria-label={`Chart background: ${layerName[layer]}. Tap to change.`}>
+            <span class="label">Chart</span>
+            {layerName[layer]}
+          </button>
+        </div>
         {hasFix && !follow && (
           <button type="button" onClick={() => setState({ follow: true })}>
             Centre on boat
