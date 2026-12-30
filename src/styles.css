@@ -1420,10 +1420,6 @@ button.camera-start:hover {
   vector-effect: non-scaling-stroke;
 }
 
-.wx-dot {
-  fill: var(--ink);
-}
-
 .wx-grid-line {
   stroke: var(--edge);
   stroke-width: 1;
@@ -1445,16 +1441,173 @@ button.camera-start:hover {
   top: 12px;
 }
 
-.wx-axis-q1 {
-  top: 25%;
-}
-
 .wx-axis-mid {
   top: 50%;
 }
 
-.wx-axis-q3 {
-  top: 75%;
+/* Wind direction: a compass over a row of five-minute arrows. */
+.wx-wind {
+  padding: 14px;
+  border-radius: var(--r-card);
+  background: var(--card);
+}
+
+.wx-rose {
+  display: grid;
+  grid-template-columns: minmax(0, 168px) minmax(104px, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+
+.wx-rose > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.wx-rose-face {
+  fill: var(--bg);
+}
+
+.wx-rose-tick {
+  stroke: var(--edge);
+  stroke-width: 1.4;
+}
+
+.wx-rose-letter {
+  fill: var(--soft);
+  font-size: 15px;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+.wx-rose-north {
+  fill: var(--ink);
+  font-weight: 600;
+}
+
+.wx-rose-hour,
+.wx-rose-recent {
+  fill: var(--ink);
+}
+
+.wx-rose-hour,
+.wx-key-hour {
+  opacity: 0.13;
+}
+
+.wx-rose-recent {
+  opacity: 0.3;
+}
+
+.wx-rose-shaft {
+  stroke: var(--ink);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+}
+
+.wx-rose-head,
+.wx-rose-tail {
+  fill: var(--ink);
+}
+
+.wx-rose-tail {
+  stroke: var(--bg);
+  stroke-width: 2.4;
+}
+
+.wx-facts {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.wx-facts > div {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr);
+  column-gap: 8px;
+}
+
+.wx-facts dt {
+  grid-column: 2;
+  font-size: 12px;
+  font-stretch: var(--narrow);
+  color: var(--soft);
+}
+
+.wx-facts dd {
+  grid-column: 2;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-stretch: var(--narrow);
+}
+
+.wx-facts .wx-facts-main {
+  font-size: 22px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.wx-facts small {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+}
+
+/* The swatches double as the key to the compass. */
+.wx-key {
+  grid-row: 1 / span 2;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 4px;
+}
+
+.wx-key-hour,
+.wx-key-recent {
+  background: var(--ink);
+}
+
+.wx-key-recent {
+  opacity: 0.43;
+}
+
+.wx-key-now svg {
+  display: block;
+  fill: var(--ink);
+}
+
+.wx-trail {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  justify-items: center;
+  margin-top: 14px;
+}
+
+.wx-trail svg {
+  display: block;
+  width: 100%;
+  max-width: 34px;
+  height: auto;
+  fill: var(--soft);
+}
+
+.wx-trail .wx-trail-now circle {
+  fill: var(--strong);
+}
+
+.wx-trail .wx-trail-now path {
+  fill: var(--on-strong);
+}
+
+.wx-time.wx-trail-time {
+  margin: 4px 2px 0;
+}
+
+.wx-chart > .fineprint {
+  margin: 8px 8px 0;
 }
 
 .wx-time {

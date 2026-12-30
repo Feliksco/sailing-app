@@ -63,8 +63,12 @@ The **Weather** button on the chart opens Mornington Yacht Club's weather
 station and harbour camera, used with the club's permission.
 
 - Wind now, 10 and 20 minute averages, direction, today's strongest gust,
-  pressure with its 1 and 3 hour change, and air temperature, plus the last
-  hour of wind speed and direction as graphs.
+  pressure with its 1 and 3 hour change, and air temperature.
+- The last hour of wind speed as a graph, and of wind direction as a compass:
+  the arrow is the last five minutes, the darker wedge the last ten and the
+  faint wedge the whole hour. The row of arrows under it is the same hour in
+  five-minute steps, oldest on the left. Arrows point the way the wind is
+  blowing.
 - Readings refresh every minute while the page is open and say when the
   station last reported. They are from the club at Mornington, not from where
   the boat is, and they do not feed the ETA.

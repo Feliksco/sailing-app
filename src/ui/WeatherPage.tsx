@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clockTime, degrees } from '../app/format';
 import { compassPoint } from '../core/geo';
-import { windCategory, type StationReport } from '../core/station';
+import { directionHistory, windCategory, type StationReport, type Swing } from '../core/station';
 import { fetchStation, STATION, stationError, type StationSnapshot } from '../platform/station';
 import { CloseButton } from './icons';
 
@@ -247,7 +247,7 @@ function Arrow({ deg }: { deg: number | null }) {
   if (deg == null) return null;
   return (
     <svg class="wx-arrow" viewBox="-12 -12 24 24" aria-hidden="true" style={{ transform: `rotate(${deg + 180}deg)` }}>
-      <path d="M0 -10 L6 4 L0 1 L-6 4 Z" />
+      <path d={ARROW} />
     </svg>
   );
 }
@@ -293,30 +293,133 @@ function SpeedChart({ series }: { series: (number | null)[] }) {
   );
 }
 
+/** Wind steadier than this over the hour is called steady. */
+const STEADY_DEG = 15;
+const RIM = 80;
+
+/** A point on the compass dial: bearing clockwise from north, distance from the centre. */
+function onDial(bearing: number, r: number): string {
+  const a = (bearing * Math.PI) / 180;
+  return `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`;
+}
+
+function wedgePath(s: Swing): string {
+  // A very steady wind would give a sliver too thin to see.
+  const width = Math.max(s.widthDeg, 6);
+  if (width >= 359.9) return `M0 ${-RIM} A${RIM} ${RIM} 0 1 1 0 ${RIM} A${RIM} ${RIM} 0 1 1 0 ${-RIM} Z`;
+  const from = s.midDeg - width / 2;
+  return `M0 0 L${onDial(from, RIM)} A${RIM} ${RIM} 0 ${width > 180 ? 1 : 0} 1 ${onDial(from + width, RIM)} Z`;
+}
+
+function swingWords(s: Swing | null): string {
+  if (!s) return '--';
+  if (s.widthDeg > 270) return 'All round';
+  const from = compassPoint(s.fromDeg);
+  const to = compassPoint(s.toDeg);
+  return from === to ? compassPoint(s.midDeg) : `${from} to ${to}`;
+}
+
+const ARROW = 'M0 -10 L6 4 L0 1 L-6 4 Z';
+const DIAL_TICKS = Array.from({ length: 12 }, (_, i) => i * 30);
+const DIAL_LETTERS: [string, number][] = [
+  ['N', 0],
+  ['E', 90],
+  ['S', 180],
+  ['W', 270],
+];
+
+/**
+ * A compass for where the wind is from and how far it has swung, over a row of
+ * arrows for how it got there. Arrows point the way the wind is blowing.
+ */
 function DirectionChart({ series }: { series: (number | null)[] }) {
-  if (series.filter((v) => v != null).length < 2) return null;
-  const x = (i: number) => (i / (series.length - 1)) * W;
-  const y = (deg: number) => H - (deg / 360) * H;
+  const h = directionHistory(series);
+  if (!h) return null;
+  const now = h.nowDeg;
+  const steady = h.changeDeg != null && Math.abs(h.changeDeg) < STEADY_DEG;
   return (
     <figure class="wx-chart">
       <figcaption>Wind direction, last hour</figcaption>
-      <div class="wx-plot">
-        <span class="wx-axis wx-axis-top">N</span>
-        <span class="wx-axis wx-axis-q1">W</span>
-        <span class="wx-axis wx-axis-mid">S</span>
-        <span class="wx-axis wx-axis-q3">E</span>
-        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="Wind direction over the last hour">
-          {[90, 180, 270].map((deg) => (
-            <line class="wx-grid-line" x1="0" x2={W} y1={y(deg)} y2={y(deg)} />
+      <div class="wx-wind">
+        <div class="wx-rose">
+          <svg viewBox="-102 -102 204 204" role="img" aria-label={now != null ? `Compass. Wind from ${compassPoint(now)}, ${degrees(now)}` : 'Compass'}>
+            <circle class="wx-rose-face" r={RIM} />
+            {DIAL_TICKS.map((b) => {
+              const [x1, y1] = onDial(b, RIM).split(' ');
+              const [x2, y2] = onDial(b, b % 90 ? 74 : 69).split(' ');
+              return <line class="wx-rose-tick" x1={x1} y1={y1} x2={x2} y2={y2} />;
+            })}
+            <path class="wx-rose-hour" d={wedgePath(h.hour)} />
+            {h.recent && <path class="wx-rose-recent" d={wedgePath(h.recent)} />}
+            {now != null && (
+              <g>
+                <line class="wx-rose-shaft" x1={onDial(now, RIM).split(' ')[0]} y1={onDial(now, RIM).split(' ')[1]} x2={onDial(now + 180, 40).split(' ')[0]} y2={onDial(now + 180, 40).split(' ')[1]} />
+                <path class="wx-rose-head" d="M0 -13 L9 6 L0 2 L-9 6 Z" transform={`translate(${onDial(now + 180, 46)}) rotate(${(now + 180).toFixed(1)})`} />
+                <circle class="wx-rose-tail" cx={onDial(now, RIM).split(' ')[0]} cy={onDial(now, RIM).split(' ')[1]} r="5.5" />
+              </g>
+            )}
+            {DIAL_LETTERS.map(([letter, b]) => {
+              const [x, y] = onDial(b, 92).split(' ');
+              return (
+                <text class={b ? 'wx-rose-letter' : 'wx-rose-letter wx-rose-north'} x={x} y={y}>
+                  {letter}
+                </text>
+              );
+            })}
+          </svg>
+          <dl class="wx-facts">
+            <div>
+              <span class="wx-key wx-key-now" aria-hidden="true">
+                {now != null && (
+                  <svg viewBox="-12 -12 24 24">
+                    <path d={ARROW} transform={`rotate(${(now + 180).toFixed(1)})`} />
+                  </svg>
+                )}
+              </span>
+              <dt>Last 5 min, from</dt>
+              <dd class="wx-facts-main">{now != null ? `${compassPoint(now)} ${degrees(now)}` : '--'}</dd>
+            </div>
+            <div>
+              <span class="wx-key wx-key-recent" aria-hidden="true" />
+              <dt>Last 10 min</dt>
+              <dd>{swingWords(h.recent)}</dd>
+            </div>
+            <div>
+              <span class="wx-key wx-key-hour" aria-hidden="true" />
+              <dt>Last hour</dt>
+              <dd>{swingWords(h.hour)}</dd>
+            </div>
+            {h.changeDeg != null && (
+              <div>
+                <span class="wx-key" aria-hidden="true" />
+                <dt>Over the hour</dt>
+                <dd>
+                  {steady ? 'Steady' : `${h.changeDeg > 0 ? 'Veered' : 'Backed'} ${Math.round(Math.abs(h.changeDeg))}°`}
+                  {!steady && h.startDeg != null && h.endDeg != null && (
+                    <small>
+                      {compassPoint(h.startDeg)} round to {compassPoint(h.endDeg)}
+                    </small>
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
+        </div>
+        <div class="wx-trail" role="img" aria-label="Wind direction every five minutes over the last hour, oldest on the left">
+          {h.fives.map((deg, i) => (
+            <svg viewBox="-13 -13 26 26" class={i === 11 ? 'wx-trail-now' : undefined}>
+              {i === 11 && deg != null && <circle r="11.5" />}
+              {deg != null && <path d={ARROW} transform={`scale(${i === 11 ? 0.82 : 1.02}) rotate(${(deg + 180).toFixed(1)})`} />}
+            </svg>
           ))}
-          {series.map((v, i) => v != null && <rect class="wx-dot" x={x(i) - 1.5} y={y(v) - 1.5} width="3" height="3" />)}
-        </svg>
+        </div>
+        <div class="wx-time wx-trail-time">
+          <span>1 h ago</span>
+          <span>30 min</span>
+          <span>now</span>
+        </div>
       </div>
-      <div class="wx-time">
-        <span>1 h ago</span>
-        <span>30 min</span>
-        <span>now</span>
-      </div>
+      <p class="fineprint">Arrows point the way the wind is blowing, with north up. Each small arrow is five minutes.</p>
     </figure>
   );
 }
