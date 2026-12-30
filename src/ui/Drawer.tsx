@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { clearRoute, clearTrack, describeWind, removeTackPoints, startTracking, stopDemo, stopTracking, suggestTurns } from '../app/actions';
 import { clockTime, degrees, duration, knots, nm } from '../app/format';
-import { setState, useStore } from '../app/store';
+import { setState, useStore, type EditTool } from '../app/store';
 import type { LegPlan } from '../core/eta';
+import { PlanIcon, RouteIcon, SettingsIcon, TrackIcon } from './icons';
 import { EtaSummary } from './Instruments';
+import { Segmented } from './Segmented';
 import { averageSog, trackLengthNm, type SpeedBucket } from '../core/track';
 
 /**
@@ -18,13 +20,18 @@ export function Drawer({ open, onOpen, onEditing, onSettings }: { open: boolean;
   const tackPoints = route.marks.filter((m, i) => m.kind === 'tack' && i >= route.next).length;
   const peek = useRef<HTMLDivElement>(null);
   const drag = useRef<{ y: number; moved: boolean } | null>(null);
+  const isOpen = useRef(open);
+  isOpen.current = open;
 
   // Tell the chart how much of its bottom edge the closed drawer covers, so
   // its buttons and credits sit just above it.
   useEffect(() => {
     const el = peek.current;
     if (!el) return;
-    const report = () => document.documentElement.style.setProperty('--peek', `${el.offsetHeight}px`);
+    const report = () => {
+      // With the plan pulled up, leave the chart's buttons where they were: under it.
+      if (!isOpen.current) document.documentElement.style.setProperty('--peek', `${el.offsetHeight}px`);
+    };
     report();
     const observer = new ResizeObserver(report);
     observer.observe(el);
@@ -134,15 +141,16 @@ export function Drawer({ open, onOpen, onEditing, onSettings }: { open: boolean;
         {s.editing ? (
           <div class="editing">
             <p class="editing-hint">{hint}</p>
-            <nav class="bar">
-              <div class="segmented" role="group" aria-label="What a tap adds">
-                <button type="button" aria-pressed={tool === 'tack'} disabled={!hasRoute} onClick={() => setState({ tool: 'tack' })}>
-                  Tack point
-                </button>
-                <button type="button" aria-pressed={tool === 'destination'} onClick={() => setState({ tool: 'destination' })}>
-                  Destination
-                </button>
-              </div>
+            <nav class="editbar">
+              <Segmented<EditTool>
+                label="What a tap adds"
+                value={tool}
+                onChange={(next) => setState({ tool: next })}
+                options={[
+                  { value: 'tack', label: 'Tack point', disabled: !hasRoute },
+                  { value: 'destination', label: 'Destination' },
+                ]}
+              />
               <button type="button" class="primary" onClick={() => onEditing(false)}>
                 Done
               </button>
@@ -152,24 +160,30 @@ export function Drawer({ open, onOpen, onEditing, onSettings }: { open: boolean;
           <nav class="bar">
             {s.demo ? (
               <button type="button" class="primary" onClick={() => stopDemo()}>
+                <TrackIcon />
                 Stop demo
               </button>
             ) : s.tracking === 'off' ? (
               <button type="button" class="primary" onClick={() => void startTracking()}>
+                <TrackIcon />
                 Start tracking
               </button>
             ) : (
-              <button type="button" class="primary primary-on" onClick={() => void stopTracking()}>
+              <button type="button" class="primary-on" onClick={() => void stopTracking()}>
+                <TrackIcon />
                 {s.tracking === 'starting' ? 'Finding GPS…' : 'Stop tracking'}
               </button>
             )}
             <button type="button" onClick={() => onEditing(true)}>
+              <RouteIcon />
               Edit route
             </button>
             <button type="button" aria-expanded={open} onClick={() => onOpen(!open)}>
+              <PlanIcon />
               {open ? 'Hide plan' : 'Plan'}
             </button>
             <button type="button" onClick={onSettings}>
+              <SettingsIcon />
               Settings
             </button>
           </nav>

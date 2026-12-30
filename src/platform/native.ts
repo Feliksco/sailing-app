@@ -1,6 +1,6 @@
 // Everything that depends on the phone: GPS, background running, alerts, screen.
 
-import { Capacitor, registerPlugin } from '@capacitor/core';
+import { Capacitor, registerPlugin, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import type { BackgroundGeolocationPlugin } from '@capacitor-community/background-geolocation';
 import { KeepAwake } from '@capacitor-community/keep-awake';
 import { LocalNotifications } from '@capacitor/local-notifications';
@@ -140,4 +140,12 @@ export async function setKeepAwake(on: boolean): Promise<void> {
   } catch {
     // Not supported here; the screen follows the phone's normal timeout.
   }
+}
+
+/** Make the phone's own status icons readable over the app: pale on the dark looks, dark on the light one. */
+export function setSystemBars(darkBackground: boolean): void {
+  if (!isNative) return;
+  SystemBars.setStyle({ style: darkBackground ? SystemBarsStyle.Dark : SystemBarsStyle.Light }).catch(() => {
+    // Cosmetic only.
+  });
 }

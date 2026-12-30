@@ -1,6 +1,5 @@
 import { render } from 'preact';
-import '@fontsource/b612/400.css';
-import '@fontsource/b612/700.css';
+import '@fontsource-variable/archivo/wdth.css';
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
 import { init } from './app/actions';

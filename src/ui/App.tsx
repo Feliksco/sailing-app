@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { setState, useStore } from '../app/store';
+import { setSystemBars } from '../platform/native';
 import { Drawer } from './Drawer';
 import { Instruments } from './Instruments';
 import { MapView } from './MapView';
@@ -9,15 +10,19 @@ import { WindDialog } from './WindDialog';
 
 export type Dialog = 'wind' | 'settings' | 'weather' | null;
 
+/** The panel colour of each look, for the browser's own toolbar. */
+const BAR_COLOUR = { dark: '#161616', light: '#f3f4f6', night: '#000000' } as const;
+
 export function App() {
-  const night = useStore((s) => s.settings.night);
+  const look = useStore((s) => s.settings.look);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [planOpen, setPlanOpen] = useState(false);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('night', night);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', night ? '#000000' : '#0b2a3d');
-  }, [night]);
+    document.documentElement.dataset.look = look;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BAR_COLOUR[look]);
+    setSystemBars(look !== 'light');
+  }, [look]);
 
   // The plan and route editing both want the chart, so only one is up at a time.
   const showPlan = (open: boolean) => {

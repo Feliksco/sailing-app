@@ -1,8 +1,9 @@
 import { useState } from 'preact/hooks';
 import { forgetSensor, pairSensor, resetPerformance, startDemo, stopDemo, updateSettings } from '../app/actions';
-import { useStore, type BaseLayer } from '../app/store';
+import { useStore, type BaseLayer, type Look } from '../app/store';
 import { isNative } from '../platform/native';
 import { Modal } from './Modal';
+import { Segmented } from './Segmented';
 
 const SENSOR_STATUS = {
   off: 'Not connected.',
@@ -10,6 +11,8 @@ const SENSOR_STATUS = {
   connected: 'Connected.',
   reconnecting: 'Out of reach. Still trying.',
 } as const;
+
+const SENSOR_TONE = { off: 'soft', connecting: 'soft', connected: 'good', reconnecting: 'bad' } as const;
 
 function SensorSettings() {
   const sensor = useStore((s) => s.settings.sensor);
@@ -24,15 +27,20 @@ function SensorSettings() {
   };
 
   return (
-    <>
+    <div class="card card-text">
       {sensor ? (
         <>
           <p>
-            <strong>{sensor.name}</strong>: {SENSOR_STATUS[status]}
+            <strong>{sensor.name}</strong>
           </p>
-          <button type="button" class="quiet" onClick={() => void forgetSensor()}>
-            Forget this sensor
-          </button>
+          <p class={`status tone-${SENSOR_TONE[status]}`} role="status">
+            {SENSOR_STATUS[status]}
+          </p>
+          <div class="button-row">
+            <button type="button" class="quiet" onClick={() => void forgetSensor()}>
+              Forget this sensor
+            </button>
+          </div>
         </>
       ) : (
         <>
@@ -56,7 +64,7 @@ function SensorSettings() {
         Close the Airmar CAST app first: the sensor talks to one app at a time. This app only listens and never changes the sensor's settings. Depth is as the
         sensor reports it, which is below the transducer unless an offset was set in CAST. Wind instruments are not on this link.
       </p>
-    </>
+    </div>
   );
 }
 
@@ -74,48 +82,52 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Settings" onClose={onClose}>
       <h3>Boat</h3>
-      <div class="fields">
-        <label>
-          Length, feet
+      <div class="card">
+        <label class="row">
+          <span class="row-label">Length, feet</span>
           <input type="number" inputMode="decimal" min="16" max="80" value={settings.boatLengthFt} onChange={number('boatLengthFt', 16, 80)} />
         </label>
-        <label>
-          Count a mark as reached within, metres
+        <label class="row">
+          <span class="row-label">Count a mark as reached within, metres</span>
           <input type="number" inputMode="numeric" min="20" max="1000" step="10" value={settings.arrivalM} onChange={number('arrivalM', 20, 1000)} />
         </label>
+        <div class="card-foot">
+          <p class="fineprint">
+            Speeds come from a typical cruising keelboat scaled to this length, then corrected by how you actually sail (currently {Math.round(perf * 100)}% of
+            the model).
+          </p>
+          <button
+            type="button"
+            class="quiet"
+            onClick={() => {
+              resetPerformance();
+              setMessage('Learned performance reset.');
+            }}
+          >
+            Reset what it has learned
+          </button>
+        </div>
       </div>
-      <p class="fineprint">
-        Speeds come from a typical cruising keelboat scaled to this length, then corrected by how you actually sail (currently {Math.round(perf * 100)}% of the
-        model).
-      </p>
-      <button
-        type="button"
-        class="quiet"
-        onClick={() => {
-          resetPerformance();
-          setMessage('Learned performance reset.');
-        }}
-      >
-        Reset what it has learned about your boat
-      </button>
 
       <h3>Light wind</h3>
-      <label class="check">
-        <input type="checkbox" checked={settings.motorEnabled} onChange={(e) => updateSettings({ motorEnabled: e.currentTarget.checked })} />
-        Assume I motor when sailing would be too slow
-      </label>
-      {settings.motorEnabled && (
-        <div class="fields">
-          <label>
-            Motor when under, knots
-            <input type="number" inputMode="decimal" min="0.5" max="6" step="0.5" value={settings.motorBelowKn} onChange={number('motorBelowKn', 0.5, 6)} />
-          </label>
-          <label>
-            Motoring speed, knots
-            <input type="number" inputMode="decimal" min="2" max="12" step="0.5" value={settings.motorSpeedKn} onChange={number('motorSpeedKn', 2, 12)} />
-          </label>
-        </div>
-      )}
+      <div class="card">
+        <label class="row">
+          <span class="row-label">Assume I motor when sailing would be too slow</span>
+          <input type="checkbox" role="switch" class="toggle" checked={settings.motorEnabled} onChange={(e) => updateSettings({ motorEnabled: e.currentTarget.checked })} />
+        </label>
+        {settings.motorEnabled && (
+          <>
+            <label class="row">
+              <span class="row-label">Motor when under, knots</span>
+              <input type="number" inputMode="decimal" min="0.5" max="6" step="0.5" value={settings.motorBelowKn} onChange={number('motorBelowKn', 0.5, 6)} />
+            </label>
+            <label class="row">
+              <span class="row-label">Motoring speed, knots</span>
+              <input type="number" inputMode="decimal" min="2" max="12" step="0.5" value={settings.motorSpeedKn} onChange={number('motorSpeedKn', 2, 12)} />
+            </label>
+          </>
+        )}
+      </div>
 
       <h3>Boat instruments</h3>
       {isNative ? (
@@ -125,43 +137,69 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
       )}
 
       <h3>Chart</h3>
-      <label>
-        Background
-        <select value={settings.baseLayer} onChange={(e) => updateSettings({ baseLayer: e.currentTarget.value as BaseLayer })}>
-          <option value="chart">Map (OpenStreetMap)</option>
-          <option value="depth">Ocean depth shading</option>
-          <option value="satellite">Satellite</option>
-        </select>
-      </label>
-      <label class="check">
-        <input type="checkbox" checked={settings.seamarks} onChange={(e) => updateSettings({ seamarks: e.currentTarget.checked })} />
-        Show buoys, lights and other sea marks
-      </label>
-      <label class="check">
-        <input type="checkbox" checked={settings.night} onChange={(e) => updateSettings({ night: e.currentTarget.checked })} />
-        Night colours
-      </label>
-      <label class="check">
-        <input type="checkbox" checked={settings.keepAwake} onChange={(e) => updateSettings({ keepAwake: e.currentTarget.checked })} />
-        Keep the screen on while tracking
-      </label>
+      <div class="card">
+        <div class="row-stack">
+          <span class="row-label">Background</span>
+          <Segmented<BaseLayer>
+            label="Chart background"
+            value={settings.baseLayer}
+            onChange={(baseLayer) => updateSettings({ baseLayer })}
+            options={[
+              { value: 'chart', label: 'Map' },
+              { value: 'depth', label: 'Depth' },
+              { value: 'satellite', label: 'Satellite' },
+            ]}
+          />
+        </div>
+        <label class="row">
+          <span class="row-label">Show buoys, lights and other sea marks</span>
+          <input type="checkbox" role="switch" class="toggle" checked={settings.seamarks} onChange={(e) => updateSettings({ seamarks: e.currentTarget.checked })} />
+        </label>
+      </div>
+
+      <h3>Screen</h3>
+      <div class="card">
+        <div class="row-stack">
+          <span class="row-label">Colours</span>
+          <Segmented<Look>
+            label="Colours"
+            value={settings.look}
+            onChange={(look) => updateSettings({ look })}
+            options={[
+              { value: 'dark', label: 'Dark' },
+              { value: 'light', label: 'Light' },
+              { value: 'night', label: 'Night' },
+            ]}
+          />
+          <p class="fineprint">Light is easier to read in bright sun. Night is red on black, to keep your eyes adjusted to the dark.</p>
+        </div>
+        <label class="row">
+          <span class="row-label">Keep the screen on while tracking</span>
+          <input type="checkbox" role="switch" class="toggle" checked={settings.keepAwake} onChange={(e) => updateSettings({ keepAwake: e.currentTarget.checked })} />
+        </label>
+      </div>
 
       <h3>Try it ashore</h3>
-      <p>The demo sails a simulated boat along your route at 20× speed, tacking where it has to, so you can watch the ETA work.</p>
-      <button
-        type="button"
-        onClick={async () => {
-          if (demo) {
-            stopDemo();
-            return;
-          }
-          const problem = await startDemo();
-          if (problem) setMessage(problem);
-          else onClose();
-        }}
-      >
-        {demo ? 'Stop demo' : 'Run demo'}
-      </button>
+      <div class="card card-text">
+        <p>The demo sails a simulated boat along your route at 20× speed, tacking where it has to, so you can watch the ETA work.</p>
+        <div class="button-row">
+          <button
+            type="button"
+            class={demo ? 'primary-on' : ''}
+            onClick={async () => {
+              if (demo) {
+                stopDemo();
+                return;
+              }
+              const problem = await startDemo();
+              if (problem) setMessage(problem);
+              else onClose();
+            }}
+          >
+            {demo ? 'Stop demo' : 'Run demo'}
+          </button>
+        </div>
+      </div>
       {message && (
         <p class="notice notice-info" role="status">
           {message}
