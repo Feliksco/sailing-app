@@ -181,3 +181,69 @@ export function buildReport(files: StationFiles): StationReport {
 export function isEmpty(r: StationReport): boolean {
   return r.windKn == null && r.dirDeg == null && r.pressureHpa == null && r.tempC == null;
 }
+
+/** An arc of the compass, clockwise from `fromDeg` to `toDeg`. */
+export interface Swing {
+  fromDeg: number;
+  toDeg: number;
+  widthDeg: number;
+  midDeg: number;
+}
+
+/** The narrowest arc of the compass that holds every bearing given. */
+export function swing(degs: (number | null)[]): Swing | null {
+  const sorted = degs.filter((d): d is number => d != null).map((d) => ((d % 360) + 360) % 360).sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+  // The arc starts just after the widest empty gap between neighbouring bearings.
+  let gap = sorted[0] + 360 - sorted[sorted.length - 1];
+  let start = 0;
+  for (let i = 1; i < sorted.length; i++) {
+    if (sorted[i] - sorted[i - 1] > gap) {
+      gap = sorted[i] - sorted[i - 1];
+      start = i;
+    }
+  }
+  const fromDeg = sorted[start];
+  const widthDeg = sorted.length === 1 ? 0 : 360 - gap;
+  return { fromDeg, toDeg: (fromDeg + widthDeg) % 360, widthDeg, midDeg: (fromDeg + widthDeg / 2) % 360 };
+}
+
+export interface DirectionHistory {
+  /** Where the wind came from across the whole hour, and across the last ten minutes. */
+  hour: Swing;
+  recent: Swing | null;
+  /** Twelve five-minute averages, oldest first. Null where the station sent nothing. */
+  fives: (number | null)[];
+  /** Latest five-minute average. */
+  nowDeg: number | null;
+  /** How far the wind has swung over the hour: positive is clockwise (veered). Null without enough readings. */
+  changeDeg: number | null;
+  startDeg: number | null;
+  endDeg: number | null;
+}
+
+const ENOUGH_FOR_A_TREND = 5;
+
+/** Sums up an hour of wind bearings, one a minute and oldest first, for drawing. */
+export function directionHistory(oldestFirst: (number | null)[]): DirectionHistory | null {
+  const series = oldestFirst.slice(-60);
+  const hour = swing(series);
+  if (!hour) return null;
+  const end = series.length;
+  const fives = Array.from({ length: 12 }, (_, i) => {
+    const to = end - (11 - i) * 5;
+    return to <= 0 ? null : circularMean(series.slice(Math.max(0, to - 5), to));
+  });
+  const first = series.slice(0, 10);
+  const last = series.slice(-10);
+  const count = (list: (number | null)[]) => list.filter((v) => v != null).length;
+  const comparable = series.length >= 30 && count(first) >= ENOUGH_FOR_A_TREND && count(last) >= ENOUGH_FOR_A_TREND;
+  const startDeg = comparable ? circularMean(first) : null;
+  const endDeg = comparable ? circularMean(last) : null;
+  let changeDeg: number | null = null;
+  if (startDeg != null && endDeg != null) {
+    const d = (((endDeg - startDeg) % 360) + 360) % 360;
+    changeDeg = d > 180 ? d - 360 : d;
+  }
+  return { hour, recent: swing(last), fives, nowDeg: fives[11], changeDeg, startDeg, endDeg };
+}

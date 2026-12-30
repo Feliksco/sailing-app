@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buildReport, circularMean, correctZeroBug, generalValues, isEmpty, seriesNewestFirst, stampTime, windCategory, type StationFiles } from '../src/core/station';
+import { buildReport, circularMean, correctZeroBug, directionHistory, swing, generalValues, isEmpty, seriesNewestFirst, stampTime, windCategory, type StationFiles } from '../src/core/station';
 
 // Files as served by Mornington Yacht Club's weather station on 30 Dec 2026.
 const file = (name: string): unknown => JSON.parse(readFileSync(new URL(`./fixtures/station/${name}.json`, import.meta.url), 'utf8'));
@@ -133,5 +133,60 @@ describe('station helpers', () => {
     expect(stampTime(20261230102450)).toBe('10:24');
     expect(stampTime('--')).toBeNull();
     expect(stampTime(undefined)).toBeNull();
+  });
+});
+
+describe('wind direction history', () => {
+  it('finds the narrowest arc that holds every bearing', () => {
+    expect(swing([136, 193, 160])).toEqual({ fromDeg: 136, toDeg: 193, widthDeg: 57, midDeg: 164.5 });
+    expect(swing([])).toBeNull();
+    expect(swing([null, 200, null])).toEqual({ fromDeg: 200, toDeg: 200, widthDeg: 0, midDeg: 200 });
+  });
+
+  it('measures an arc across north the short way', () => {
+    expect(swing([350, 10, 0])).toEqual({ fromDeg: 350, toDeg: 10, widthDeg: 20, midDeg: 0 });
+    expect(swing([10, 350])).toEqual({ fromDeg: 350, toDeg: 10, widthDeg: 20, midDeg: 0 });
+  });
+
+  it('sums up the saved hour from the club station', () => {
+    const h = directionHistory(buildReport(files()).dirSeries)!;
+    expect(h.fives).toHaveLength(12);
+    expect(h.fives.every((v) => v != null)).toBe(true);
+    expect(h.nowDeg).toBe(h.fives[11]);
+    expect(h.nowDeg!).toBeCloseTo(buildReport(files()).dirAvg5Deg!, 5);
+    expect(h.hour.fromDeg).toBe(136);
+    expect(h.hour.toDeg).toBe(193);
+    // The false zeros have been removed, so the wind never appears to come from north.
+    expect(h.hour.widthDeg).toBe(57);
+    expect(Math.abs(h.changeDeg!)).toBeLessThan(15);
+  });
+
+  it('reports a wind that backs as a negative change, and one that veers as positive', () => {
+    const backing = [...Array(30).fill(330), ...Array(30).fill(225)];
+    expect(directionHistory(backing)!.changeDeg).toBeCloseTo(-105, 5);
+    const veeringAcrossNorth = [...Array(30).fill(340), ...Array(30).fill(30)];
+    const h = directionHistory(veeringAcrossNorth)!;
+    expect(h.changeDeg).toBeCloseTo(50, 5);
+    expect(h.startDeg).toBeCloseTo(340, 5);
+    expect(h.endDeg).toBeCloseTo(30, 5);
+    expect(h.recent).toEqual({ fromDeg: 30, toDeg: 30, widthDeg: 0, midDeg: 30 });
+  });
+
+  it('leaves blanks and makes no claim about a trend when readings are missing', () => {
+    const h = directionHistory([180, 182, 181, 183, 180, 184, 182])!;
+    expect(h.fives.slice(0, 10)).toEqual(Array(10).fill(null));
+    expect(h.fives[10]).not.toBeNull();
+    expect(h.nowDeg).not.toBeNull();
+    expect(h.changeDeg).toBeNull();
+    expect(directionHistory([null, null])).toBeNull();
+
+    const gapAtTheEnd = [...Array(55).fill(200), ...Array(5).fill(null)];
+    expect(directionHistory(gapAtTheEnd)!.nowDeg).toBeNull();
+  });
+
+  it('uses only the last hour of a longer series', () => {
+    const h = directionHistory([...Array(30).fill(90), ...Array(60).fill(270)])!;
+    expect(h.hour.widthDeg).toBe(0);
+    expect(h.fives[0]).toBeCloseTo(270, 5);
   });
 });
