@@ -43,6 +43,23 @@ battery. If tracking stops with the screen off, set the app's battery use to
 - The phone buzzes and shows an alert when you reach a tack point or arrive.
 - **Settings → Run demo** sails a simulated boat down your route at 20× speed.
 
+### Club weather
+
+The **Weather** button on the chart opens Mornington Yacht Club's weather
+station and harbour camera, used with the club's permission.
+
+- Wind now, 10 and 20 minute averages, direction, today's strongest gust,
+  pressure with its 1 and 3 hour change, and air temperature, plus the last
+  hour of wind speed and direction as graphs.
+- Readings refresh every minute while the page is open and say when the
+  station last reported. They are from the club at Mornington, not from where
+  the boat is, and they do not feed the ETA.
+- The camera is the club's YouTube live stream. It only starts when you tap
+  it, because live video uses mobile data.
+- Station readings load in the Android app only. The club's server answers web
+  pages on its own site and nothing else, so the browser version cannot read
+  them.
+
 ### Boat instruments over Bluetooth
 
 The Android app can show depth, speed through the water, heel and water
@@ -130,6 +147,6 @@ replace the key before sharing the app more widely.
 
 - `src/core/` navigation maths, boat speed table, wind, ETA, tack suggestions (no UI, fully tested)
 - `src/app/` app state, actions, demo mode
-- `src/platform/` GPS, background service, alerts, keep-awake, Bluetooth sensor
+- `src/platform/` GPS, background service, alerts, keep-awake, Bluetooth sensor, club weather station
 - `src/ui/` chart and screens
 - `android/` the Android wrapper (Capacitor)

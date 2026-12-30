@@ -4,9 +4,10 @@ import { Drawer } from './Drawer';
 import { Instruments } from './Instruments';
 import { MapView } from './MapView';
 import { SettingsDialog } from './SettingsDialog';
+import { WeatherPage } from './WeatherPage';
 import { WindDialog } from './WindDialog';
 
-export type Dialog = 'wind' | 'settings' | null;
+export type Dialog = 'wind' | 'settings' | 'weather' | null;
 
 export function App() {
   const night = useStore((s) => s.settings.night);
@@ -30,11 +31,12 @@ export function App() {
 
   return (
     <div class="app">
-      <MapView />
+      <MapView onWeather={() => setDialog('weather')} />
       <Instruments onWind={() => setDialog('wind')} onPlan={() => showPlan(!planOpen)} />
       <Drawer open={planOpen} onOpen={showPlan} onEditing={setEditing} onSettings={() => setDialog('settings')} />
       {dialog === 'wind' && <WindDialog onClose={() => setDialog(null)} />}
       {dialog === 'settings' && <SettingsDialog onClose={() => setDialog(null)} />}
+      {dialog === 'weather' && <WeatherPage onClose={() => setDialog(null)} />}
     </div>
   );
 }
