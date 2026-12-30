@@ -98,3 +98,6 @@ jobs:
       - name: Depth tiles
         if: always()
         run: npm run test:live -- -t "depth tiles"
+      - name: Yacht club weather station
+        if: always()
+        run: npm run test:live -- -t "yacht club"
