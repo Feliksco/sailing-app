@@ -3,6 +3,7 @@ import { clockTime, degrees } from '../app/format';
 import { compassPoint } from '../core/geo';
 import { windCategory, type StationReport } from '../core/station';
 import { fetchStation, STATION, stationError, type StationSnapshot } from '../platform/station';
+import { CloseButton } from './icons';
 
 const REFRESH_MS = 60_000;
 /** The station writes its files every minute; older than this and it has probably stopped. */
@@ -76,9 +77,7 @@ export function WeatherPage({ onClose }: { onClose: () => void }) {
           <h2>Weather</h2>
           <p class="page-sub">{STATION.name}</p>
         </div>
-        <button type="button" onClick={onClose}>
-          Close
-        </button>
+        <CloseButton onClose={onClose} />
       </div>
       <div class="page-body">
         <Camera />
@@ -109,7 +108,7 @@ export function WeatherPage({ onClose }: { onClose: () => void }) {
         )}
 
         <h3>More</h3>
-        <ul class="links">
+        <ul class="links card">
           <li>
             <a href={STATION.warnings} target="_blank" rel="noopener">
               Port Phillip marine warnings (Bureau of Meteorology)

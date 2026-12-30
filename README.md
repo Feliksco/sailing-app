@@ -30,9 +30,10 @@ battery. If tracking stops with the screen off, set the app's battery use to
 - **Edit route**, then tap the chart where you are going. After that, each tap
   adds a **tack point**; drag a point to move it, tap it to remove it or to
   head for it next. Long-press the chart to add a point without editing.
-- The chart fills the screen. A strip along the top shows arrival time, speed,
-  course and wind; pull up the drawer at the bottom (or tap **Plan**) for the
-  full plan, and push it down again to get the chart back.
+- The chart fills the screen. A panel along the top shows arrival time, speed,
+  course and wind, with a line under it saying whether you are being tracked
+  and where you are heading. Pull up the drawer at the bottom (or tap
+  **Plan**) for the full plan, and push it down again to get the chart back.
 - **Plan** lists every leg: course, distance, expected wind, which tack you
   will be on, speed and arrival time. A leg too close to the wind to sail
   straight is drawn dotted and offers to add 1, 3 or 5 tack points for you.
@@ -42,6 +43,19 @@ battery. If tracking stops with the screen off, set the app's battery use to
   on the boat is the sector too close to the wind to sail.
 - The phone buzzes and shows an alert when you reach a tack point or arrive.
 - **Settings → Run demo** sails a simulated boat down your route at 20× speed.
+
+### Colours
+
+**Settings → Screen → Colours** has three looks:
+
+- **Dark** (the default): dark panels around the chart.
+- **Light**: dark text on pale panels, which is easier to read in direct sun.
+- **Night**: red on black, with the chart dimmed, to keep your eyes adjusted
+  to the dark.
+
+Teal means something is on: tracking, a chosen option, a switch. On the chart
+itself the colours are a paper chart's and do not change with the look, except
+at night: magenta for your route, red for port tack, green for starboard.
 
 ### Club weather
 
@@ -69,7 +83,7 @@ sends plain NMEA 0183 text over Bluetooth.
 1. Close the Airmar CAST app. The sensor talks to one app at a time.
 2. **Settings → Boat instruments → Find my sensor**, allow the Bluetooth
    permission, and pick the sensor (its name starts with `DST`).
-3. A second row of gauges appears under the top strip. The app reconnects by
+3. A second row of readings appears in the top panel. The app reconnects by
    itself when the sensor comes back in range.
 
 The app only listens; it never writes to the sensor, so calibration and
@@ -148,5 +162,5 @@ replace the key before sharing the app more widely.
 - `src/core/` navigation maths, boat speed table, wind, ETA, tack suggestions (no UI, fully tested)
 - `src/app/` app state, actions, demo mode
 - `src/platform/` GPS, background service, alerts, keep-awake, Bluetooth sensor, club weather station
-- `src/ui/` chart and screens
+- `src/ui/` chart and screens; `src/styles.css` holds the colours, type and spacing for all three looks
 - `android/` the Android wrapper (Capacitor)

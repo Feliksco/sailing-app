@@ -9,6 +9,8 @@ import type { ManualWind, WindField } from '../core/wind';
 
 export type BaseLayer = 'chart' | 'depth' | 'satellite';
 export type EditTool = 'tack' | 'destination';
+/** Dark is the everyday look, light is for bright sun, night is red on black. */
+export type Look = 'dark' | 'light' | 'night';
 
 export interface Settings {
   boatLengthFt: number;
@@ -19,7 +21,7 @@ export interface Settings {
   motorSpeedKn: number;
   baseLayer: BaseLayer;
   seamarks: boolean;
-  night: boolean;
+  look: Look;
   keepAwake: boolean;
   /** The Bluetooth instrument sensor to reconnect to, if one has been chosen. */
   sensor: { id: string; name: string } | null;
@@ -33,7 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   motorSpeedKn: 5,
   baseLayer: 'chart',
   seamarks: true,
-  night: false,
+  look: 'dark',
   keepAwake: true,
   sensor: null,
 };
@@ -122,9 +124,19 @@ function save(key: string, value: unknown): void {
   }
 }
 
+/** Settings as saved, brought up to date with anything added or renamed since. */
+export function readSettings(saved: Partial<Settings> & { night?: boolean }): Settings {
+  const { night, ...rest } = saved;
+  const settings = { ...DEFAULT_SETTINGS, ...rest };
+  // Before there were three looks there was only a night switch.
+  if (rest.look == null && night) settings.look = 'night';
+  if (!['dark', 'light', 'night'].includes(settings.look)) settings.look = DEFAULT_SETTINGS.look;
+  return settings;
+}
+
 function initialState(): AppState {
   return {
-    settings: { ...DEFAULT_SETTINGS, ...load<Partial<Settings>>(KEY.settings, {}) },
+    settings: readSettings(load<Partial<Settings>>(KEY.settings, {})),
     route: load<Route>(KEY.route, EMPTY_ROUTE),
     fix: null,
     sogKn: 0,

@@ -24,6 +24,7 @@ export function WindDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="Wind" onClose={onClose}>
       <h3>Forecast where you are</h3>
+      <div class="card card-text">
       {forecast ? (
         <p>
           {describeWind(forecast)} ({Math.round(forecast.dirDeg)}°){forecast.gustKn != null ? `, gusts ${Math.round(forecast.gustKn)} kn` : ''}. Updated{' '}
@@ -34,11 +35,16 @@ export function WindDialog({ onClose }: { onClose: () => void }) {
       )}
       {s.windError && <p class="notice">{s.windError}</p>}
       <p class="fineprint">A model forecast on a grid of a few kilometres, updated hourly. Near land the real wind is often different.</p>
-      <button type="button" disabled={s.windStatus === 'loading' || !pos} onClick={() => void refreshWind()}>
-        {s.windStatus === 'loading' ? 'Loading forecast…' : 'Refresh forecast'}
-      </button>
+      <div class="button-row">
+        <button type="button" disabled={s.windStatus === 'loading' || !pos} onClick={() => void refreshWind()}>
+          {s.windStatus === 'loading' ? 'Loading forecast…' : 'Refresh forecast'}
+        </button>
+      </div>
+      </div>
 
       <h3>What you see on the water</h3>
+      <div class="card">
+      <div class="card-text">
       {manual ? (
         <p>
           Using your wind: {describeWind(manual)} ({Math.round(manual.dirDeg)}°), set {ago(s.now - manual.setAt)}. Back to the forecast in{' '}
@@ -47,22 +53,22 @@ export function WindDialog({ onClose }: { onClose: () => void }) {
       ) : (
         <p>If the real wind differs, enter it here. The ETA uses it for three hours, then goes back to the forecast.</p>
       )}
-      <div class="fields">
-        <label>
-          Speed, knots
+      </div>
+        <label class="row">
+          <span class="row-label">Speed, knots</span>
           <input type="number" inputMode="decimal" min="0" max="80" value={speed} onInput={(e) => setSpeed(e.currentTarget.value)} />
         </label>
-        <label>
-          From, degrees true
+        <label class="row">
+          <span class="row-label">From, degrees true</span>
           <input type="number" inputMode="numeric" min="0" max="360" value={dir} onInput={(e) => setDir(e.currentTarget.value)} />
         </label>
-      </div>
       <div class="compass" role="group" aria-label="Wind from">
         {POINTS.map((p, i) => (
           <button type="button" key={p} aria-pressed={dir !== '' && compassPoint(dirDeg) === p} onClick={() => setDir(String(i * 45))}>
             {p}
           </button>
         ))}
+      </div>
       </div>
       <div class="row-actions">
         <button

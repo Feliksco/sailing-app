@@ -1,6 +1,8 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
+import { CloseButton } from './icons';
 
+/** A sheet that slides up from the bottom of the screen. */
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ComponentChildren }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -16,9 +18,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
       <div class="modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}>
         <div class="modal-head">
           <h2>{title}</h2>
-          <button type="button" onClick={onClose}>
-            Close
-          </button>
+          <CloseButton onClose={onClose} />
         </div>
         <div class="modal-body">{children}</div>
       </div>

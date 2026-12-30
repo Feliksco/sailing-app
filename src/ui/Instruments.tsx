@@ -75,6 +75,23 @@ export function Instruments({ onWind, onPlan }: { onWind: () => void; onPlan: ()
   const fixLost = s.tracking === 'on' && fix != null && fixAge > 60_000;
   const live = s.tracking === 'on' && fix != null && !fixLost;
   const demoDone = s.demo && eta.arrived;
+  const heading = target != null && fix != null;
+
+  // Always say in words what the app is doing, except while the line below
+  // (where you are heading) is live and says it for itself.
+  const status: { tone: 'good' | 'soft' | 'bad'; text: string } | null = s.gpsError
+    ? { tone: 'bad', text: s.gpsError }
+    : fixLost
+      ? { tone: 'bad', text: `GPS fix lost ${ago(fixAge)}. Figures are from the last fix.` }
+      : s.demo
+        ? { tone: 'soft', text: demoDone ? 'Demo finished. Stop it to go back to your own position.' : 'Demo at 20× speed, not your position' }
+        : s.tracking === 'off'
+          ? { tone: 'soft', text: heading ? 'Not tracking. Figures are from your last position.' : 'Not tracking' }
+          : !live
+            ? { tone: 'soft', text: 'Finding GPS…' }
+            : heading
+              ? null
+              : { tone: 'good', text: 'Tracking' };
 
   return (
     <header class="instruments">
@@ -105,8 +122,22 @@ export function Instruments({ onWind, onPlan }: { onWind: () => void; onPlan: ()
 
       <BoatRow s={s} />
 
+      {status && (
+        <p class={`status tone-${status.tone}`} role="status">
+          <span class="status-body">
+            {status.text}
+            {s.gpsDenied && isNative && (
+              <button type="button" class="quiet status-action" onClick={openLocationSettings}>
+                Open settings
+              </button>
+            )}
+          </span>
+        </p>
+      )}
+
       {target && fix && (
-        <section class="next">
+        <section class={`next tone-${live && !s.demo ? 'good' : fixLost ? 'bad' : 'soft'}`} aria-label={`${live ? 'Tracking. ' : ''}Next: ${markName(route, route.next)}`}>
+          <span class="dot" />
           <span class="next-name">{markName(route, route.next)}</span>
           {wind && <TackChip windDir={wind.dirDeg} heading={bearingDeg(fix, target)} />}
           <span class="next-figure">{degrees(bearingDeg(fix, target))}</span>
@@ -114,21 +145,6 @@ export function Instruments({ onWind, onPlan }: { onWind: () => void; onPlan: ()
         </section>
       )}
 
-      {(s.gpsError || fixLost || s.demo) && (
-        <p class={`notice ${s.demo && !s.gpsError ? 'notice-info' : ''}`} role="status">
-          {s.gpsError ??
-            (fixLost
-              ? `GPS fix lost ${ago(fixAge)}. Figures are from the last fix.`
-              : demoDone
-                ? 'Demo finished. Stop the demo to go back to your own position.'
-                : 'Demo boat at 20× speed. This is not your position.')}
-          {s.gpsDenied && isNative && (
-            <button type="button" class="quiet notice-action" onClick={openLocationSettings}>
-              Open settings
-            </button>
-          )}
-        </p>
-      )}
     </header>
   );
 }
@@ -145,7 +161,7 @@ function BoatRow({ s }: { s: AppState }) {
   if (!sensor && !any) return null;
   if (!any) {
     return (
-      <p class="boat-status" role="status">
+      <p class="status tone-soft" role="status">
         {s.sensorStatus === 'connected' ? `${sensor?.name ?? 'Sensor'} connected, waiting for readings` : `Looking for ${sensor?.name ?? 'the sensor'}…`}
       </p>
     );
